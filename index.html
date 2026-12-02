@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="NUMAX: inteligencia para tu suerte. Estadística transparente del Melate.">
+<meta name="theme-color" content="#111827">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<!-- =====================================================================
+     PASO 6 DE LA GUÍA: pega entre las comillas la dirección de tu
+     Apps Script (termina en /exec). Si la dejas vacía, la app funciona
+     solo como prototipo y no guarda nada en tu hoja de Google.
+     ===================================================================== -->
+<script>window.NUMAX_API_URL = "";</script>
+<title>NUMAX Melate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: app de una columna; barra de marca NUMAX, pestañas por módulo del MVP, cada módulo es una tarjeta. */
+:root{
+  --bg:#EEF1F5; --surface:#FFFFFF; --ink:#111827; --muted:#4B5568; --line:#D8DEE8; --soft:#F5F7FA;
+  --navy:#111827; --navy-2:#1C2740; --gold:#C49A45; --gold-hi:#E2C07A; --gold-ink:#7A5A16;
+  --ok:#1F7A50; --ok-bg:#E5F4EC; --warn:#9A5B00; --warn-bg:#FFF3DF; --bad:#B42318; --bad-bg:#FDECEA;
+  --bar:#2F3D5C; --band:rgba(196,154,69,.18);
+  --f-display:"Archivo", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", system-ui, -apple-system, sans-serif;
+  --f-num:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0B111D; --surface:#141C2C; --ink:#E9EDF4; --muted:#A3AEC2; --line:#26324A; --soft:#101828;
+  --gold:#D4AE5E; --gold-hi:#E8CB8A; --gold-ink:#E8CB8A;
+  --ok:#5FCB94; --ok-bg:#10291D; --warn:#F0B45C; --warn-bg:#2B2010; --bad:#F2877D; --bad-bg:#2E1513;
+  --bar:#8FA3CC; --band:rgba(212,174,94,.2); color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0B111D; --surface:#141C2C; --ink:#E9EDF4; --muted:#A3AEC2; --line:#26324A; --soft:#101828;
+  --gold:#D4AE5E; --gold-hi:#E8CB8A; --gold-ink:#E8CB8A;
+  --ok:#5FCB94; --ok-bg:#10291D; --warn:#F0B45C; --warn-bg:#2B2010; --bad:#F2877D; --bad-bg:#2E1513;
+  --bar:#8FA3CC; --band:rgba(212,174,94,.2); color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:#111827;color:#F3F4F6;border-bottom:3px solid #C49A45;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:16px}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand svg{width:52px;height:52px;flex:none}
+.word{font-family:var(--f-display);font-weight:800;font-size:2rem;letter-spacing:.06em;color:#D4AE5E;line-height:1}
+.slogan{font-family:var(--f-display);font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#E5E7EB;margin-top:4px}
+.game-chip{margin-left:auto;font-size:.78rem;border:1px solid rgba(212,174,94,.55);color:#E8CB8A;padding:4px 10px;border-radius:99px;white-space:nowrap}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
+.tab{font:inherit;font-weight:600;font-size:.9rem;white-space:nowrap;border:0;background:transparent;color:var(--muted);padding:8px 12px;border-radius:8px;cursor:pointer;text-decoration:none}
+.tab[aria-current="page"]{background:var(--navy);color:#E8CB8A}
+:root:not([data-theme="light"]) .tab[aria-current="page"]{outline:1px solid var(--line)}
+main{display:grid;gap:16px;padding-block:18px 40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
+h1,h2{font-family:var(--f-display);font-weight:800;margin:0 0 6px;text-wrap:balance;letter-spacing:-.005em}
+h1{font-size:1.5rem} h2{font-size:1.15rem}
+h3{font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;font-weight:600}
+p{margin:0 0 10px;max-width:68ch}
+.muted{color:var(--muted)} .small{font-size:.84rem}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.datasrc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.86rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft)}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat .v{font-family:var(--f-num);font-size:1.25rem;font-weight:600;color:var(--gold-ink)}
+.stat .k{font-size:.8rem;color:var(--muted)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+td.r,th.r{text-align:right}
+tr:last-child td{border-bottom:0}
+.balls{display:flex;gap:5px;flex-wrap:wrap}
+.ball{width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;font-family:var(--f-num);font-weight:600;font-size:.84rem;background:radial-gradient(circle at 32% 28%,#FBF1D8 0%,#E2C07A 40%,#B8893A 100%);color:#2A1D05;font-variant-numeric:tabular-nums}
+.ball.add{background:transparent;border:2px solid var(--gold);color:var(--gold-ink)}
+.ball.me{background:radial-gradient(circle at 32% 28%,#C9D3E8 0%,#4A5B82 45%,#1C2740 100%);color:#fff}
+.ball.sm{width:26px;height:26px;font-size:.74rem}
+.ball.hit{outline:3px solid var(--ok);outline-offset:1px}
+.chart{overflow-x:auto}
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.verdict{border-left:4px solid var(--gold);padding:10px 12px;background:var(--soft);border-radius:0 10px 10px 0;margin-top:12px}
+.methods{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.method{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.method:has(input:checked){border-color:var(--gold);background:var(--soft)}
+.method input{margin-top:4px;accent-color:#C49A45}
+.method b{display:block;font-size:.92rem}
+.method span{font-size:.8rem;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{font-weight:500}
+select,input[type=date],input[type=number],input[type=text]{font:inherit;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}
+input[type=number]{width:8em}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;cursor:pointer}
+.btn-gold{background:linear-gradient(180deg,#E2C07A,#C49A45);color:#22180A}
+.btn-navy{background:#111827;color:#E8CB8A}
+:root:not([data-theme="light"]) .btn-navy{outline:1px solid var(--line)}
+.btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,.tab:focus-visible,select:focus-visible,input:focus-visible,.method:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.sugg{display:grid;gap:8px;margin-top:12px}
+.sug{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.sug .l{font-family:var(--f-num);color:var(--muted);font-size:.8rem}
+.sug .why{grid-column:2;font-size:.8rem;color:var(--muted);margin:0}
+.note{background:var(--warn-bg);border-radius:10px;padding:10px 12px;font-size:.86rem;margin-top:10px}
+.okbox{background:var(--ok-bg);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:10px}
+.badbox{background:var(--bad-bg);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:10px}
+.meter{height:10px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,#C49A45,#E2C07A)}
+.pillar{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.pillar div{border-radius:10px;padding:10px 12px;background:var(--soft);border:1px solid var(--line)}
+.pillar b{font-family:var(--f-display);letter-spacing:.06em;font-size:.82rem;display:block}
+.auth{max-width:460px;margin:24px auto;display:grid;gap:12px}
+.auth .card{display:grid;gap:10px}
+.auth label{display:grid;gap:4px;font-size:.9rem}
+.auth input[type=text],.auth input[type=email],.auth input[type=password],.auth input[type=date]{width:100%}
+.auth .chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.86rem}
+.auth .chk input{margin-top:4px;accent-color:#C49A45}
+.seg{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:4px}
+.seg button{flex:1;font:inherit;font-weight:600;border:0;background:transparent;color:var(--muted);padding:8px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.err{color:var(--bad);font-size:.86rem;min-height:1.2em;margin:0}
+.who{display:flex;gap:8px;align-items:center;margin-left:auto;font-size:.82rem;color:#E5E7EB}
+.who button{font:inherit;font-size:.78rem;background:transparent;border:1px solid rgba(212,174,94,.55);color:#E8CB8A;border-radius:99px;padding:4px 10px;cursor:pointer}
+.plays{display:grid;gap:8px}
+.play{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+a{color:var(--gold-ink)}
+footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
+@media (prefers-reduced-motion:no-preference){.sug,.ball{animation:fade .3s ease-out both}@keyframes fade{from{opacity:.2;transform:translateY(3px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="ng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1DCA6"/><stop offset=".55" stop-color="#C49A45"/><stop offset="1" stop-color="#94701F"/></linearGradient>
+    <symbol id="numax-mark" viewBox="0 0 64 64">
+      <rect x="2" y="2" width="60" height="60" rx="14" fill="#111827" stroke="url(#ng)" stroke-width="2.5"/>
+      <rect x="14" y="34" width="7" height="16" rx="2" fill="url(#ng)"/>
+      <rect x="28.5" y="24" width="7" height="26" rx="2" fill="url(#ng)"/>
+      <rect x="43" y="14" width="7" height="36" rx="2" fill="url(#ng)"/>
+      <path d="M17.5 30 L32 19 L46.5 10" stroke="#F1DCA6" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="46.5" cy="10" r="3.2" fill="#F1DCA6"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap brand">
+    <svg role="img" aria-label="Logotipo NUMAX"><use href="#numax-mark"/></svg>
+    <div><div class="word">NUMAX</div><div class="slogan">Inteligencia para tu suerte</div></div>
+    <span class="game-chip">Melate · 6 de 56</span>
+    <span class="who" id="who" hidden><span id="who-name"></span><button id="logout">Salir</button></span>
+  </div>
+</header>
+
+<section class="wrap auth" id="auth" hidden>
+  <div class="card">
+    <h1>Bienvenido a NUMAX</h1>
+    <p class="muted small" style="margin:0">Crea tu cuenta para guardar tus combinaciones, ver tus aciertos y fijar tu límite de gasto. Solo mayores de 18 años.</p>
+    <div class="seg" role="group" aria-label="Acceso"><button id="a-tab-reg" aria-pressed="true">Crear cuenta</button><button id="a-tab-log" aria-pressed="false">Entrar</button></div>
+    <form id="f-reg" novalidate>
+      <div style="display:grid;gap:10px">
+        <label>Nombre<input type="text" id="r-name" autocomplete="name" required></label>
+        <label>Correo<input type="email" id="r-mail" autocomplete="email" required></label>
+        <label>Contraseña (mínimo 8 caracteres)<input type="password" id="r-pass" autocomplete="new-password" minlength="8" required></label>
+        <label>Fecha de nacimiento<input type="date" id="r-birth" required></label>
+        <label class="chk"><input type="checkbox" id="r-priv"> <span>Leí y acepto el <a href="#privacidad" id="priv-link">aviso de privacidad</a>.</span></label>
+        <label class="chk"><input type="checkbox" id="r-news"> <span>Quiero recibir el resumen semanal de NUMAX con estadísticas y novedades. Puedo darme de baja cuando quiera.</span></label>
+        <p class="err" id="r-err" role="alert"></p>
+        <button class="btn btn-gold" type="submit">Crear cuenta</button>
+      </div>
+    </form>
+    <form id="f-log" novalidate hidden>
+      <div style="display:grid;gap:10px">
+        <label>Correo<input type="email" id="l-mail" autocomplete="email" required></label>
+        <label>Contraseña<input type="password" id="l-pass" autocomplete="current-password" required></label>
+        <p class="err" id="l-err" role="alert"></p>
+        <button class="btn btn-gold" type="submit">Entrar</button>
+      </div>
+    </form>
+    <button class="btn btn-ghost" id="a-demo">Entrar con la cuenta de ejemplo</button>
+    <p class="small muted" style="margin:0" id="a-note">Prototipo: las cuentas se guardan solo en este navegador. En la versión real se usará un servicio de autenticación seguro.</p>
+  </div>
+  <div class="card view-priv" id="priv-box" hidden></div>
+</section>
+
+<nav aria-label="Módulos" id="appnav"><div class="wrap tabs" id="tabs">
+  <a class="tab" href="#inicio" data-v="inicio">Probabilidades</a>
+  <a class="tab" href="#historial" data-v="historial">Historial</a>
+  <a class="tab" href="#explorador" data-v="explorador">Explorador</a>
+  <a class="tab" href="#generador" data-v="generador">Generador</a>
+  <a class="tab" href="#evaluacion" data-v="evaluacion">Evaluación</a>
+  <a class="tab" href="#responsable" data-v="responsable">Juego responsable</a>
+  <a class="tab" href="#cuenta" data-v="cuenta">Mi cuenta</a>
+</div></nav>
+
+<div class="wrap" id="appmain"><main>
+
+  <div class="datasrc" id="datasrc" role="status">
+    <span class="pill warn" id="ds-pill">DATOS DE EJEMPLO</span>
+    <span id="ds-text">Cargando…</span>
+    <label class="btn btn-ghost small" style="padding:6px 10px;margin-left:auto" for="csv">Cargar histórico oficial (CSV)</label>
+    <input type="file" id="csv" accept=".csv,text/csv" hidden>
+  </div>
+
+  <!-- PROBABILIDADES -->
+  <section class="card view" data-view="inicio">
+    <h1>La probabilidad, sin adornos</h1>
+    <p>En Melate se eligen <b>6 números del 1 al 56</b>. Hay <b class="num">32,468,436</b> combinaciones posibles y todas tienen exactamente la misma probabilidad de salir. Ningún análisis cambia eso. NUMAX te ayuda a entender los datos y a elegir con criterio propio.</p>
+    <h3>Probabilidad de acertar con una combinación</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Aciertos</th><th class="r">Probabilidad</th><th class="r">Equivale a 1 en…</th></tr></thead>
+      <tbody id="odds"></tbody>
+    </table></div>
+    <p class="small muted" style="margin-top:8px">Cálculo: combinaciones de aciertos entre los 6 ganadores por combinaciones de fallos entre los 50 restantes, dividido entre 32,468,436. El número adicional cuenta en algunas categorías de premio y no se incluye aquí.</p>
+    <h3>Los tres pilares de NUMAX</h3>
+    <div class="pillar">
+      <div><b>01 INTELIGENCIA</b><span class="small muted">Datos reales, frecuencias y pruebas contra el azar.</span></div>
+      <div><b>02 CONFIANZA</b><span class="small muted">Cada sugerencia dice cómo se hizo y qué no puede prometer.</span></div>
+      <div><b>03 EMOCIÓN</b><span class="small muted">Tu fecha de suerte y tu propia elección, si así lo quieres.</span></div>
+    </div>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section class="card view" data-view="historial" hidden>
+    <h1>Historial de sorteos</h1>
+    <div class="grid3" id="h-stats"></div>
+    <h3>Buscar</h3>
+    <div class="row"><label for="h-q">Concurso o número</label><input type="text" id="h-q" inputmode="numeric" placeholder="Ej. 4287 o 23"></div>
+    <div class="tbl" style="margin-top:10px"><table>
+      <thead><tr><th>Concurso</th><th>Fecha</th><th>Números</th><th>Adicional</th></tr></thead>
+      <tbody id="h-body"></tbody>
+    </table></div>
+    <p class="small muted" id="h-foot" style="margin-top:8px"></p>
+  </section>
+
+  <!-- EXPLORADOR -->
+  <section class="card view" data-view="explorador" hidden>
+    <h1>Explorador estadístico</h1>
+    <p>Cuántas veces ha salido cada número. La línea dorada es lo que se esperaría por puro azar y la franja es el rango normal de variación. Que un número quede arriba o abajo de la línea es lo que el azar produce todo el tiempo.</p>
+    <div class="row"><label for="x-win">Periodo</label>
+      <select id="x-win"><option value="0">Todo el historial</option><option value="300">Últimos 300 sorteos</option><option value="100">Últimos 100 sorteos</option></select></div>
+    <div class="chart" id="x-chart" style="margin-top:10px"></div>
+    <div class="legend"><span><i class="sw" style="background:var(--bar)"></i>Veces que salió</span><span><i class="sw" style="background:var(--gold)"></i>Esperado por azar</span><span><i class="sw" style="background:var(--band)"></i>Variación normal (95%)</span></div>
+    <div class="verdict" id="x-verdict"></div>
+    <h3>Más y menos frecuentes en el periodo</h3>
+    <div class="grid3" id="x-hotcold"></div>
+  </section>
+
+  <!-- GENERADOR -->
+  <section class="card view" data-view="generador" hidden>
+    <h1>Generador de selecciones</h1>
+    <p class="muted">Tus primeras 3 combinaciones son gratis. Después puedes comprar paquetes de 5, que llenan las 5 casillas de un boleto de Melate.</p>
+    <h3>Método</h3>
+    <div class="methods" id="methods">
+      <label class="method"><input type="radio" name="m" value="smart" checked><div><b>Azar inteligente</b><span>Evita fechas, secuencias y figuras populares. Si ganas, es menos probable compartir la bolsa.</span></div></label>
+      <label class="method"><input type="radio" name="m" value="random"><div><b>Azar puro</b><span>La referencia. Todas las combinaciones por igual.</span></div></label>
+      <label class="method"><input type="radio" name="m" value="hot"><div><b>Números frecuentes</b><span>Prioriza los que más han salido. Revisa su resultado en Evaluación.</span></div></label>
+      <label class="method"><input type="radio" name="m" value="cold"><div><b>Números atrasados</b><span>Prioriza los que menos han salido. Mismo aviso.</span></div></label>
+      <label class="method"><input type="radio" name="m" value="birth"><div><b>Mi fecha de suerte</b><span>Personal, por gusto. No mejora la probabilidad.</span></div></label>
+    </div>
+    <div id="g-birth" hidden style="margin-top:10px">
+      <div class="row"><label for="g-date">Fecha especial</label><input type="date" id="g-date" value="1990-07-14"></div>
+      <div class="note">Mucha gente juega fechas, así que usar la tuya puede aumentar la probabilidad de compartir premio. Completamos con números altos (32 a 56) para compensar. Los números azules salen de tu fecha.</div>
+    </div>
+    <div class="row" style="margin-top:12px"><label class="row" style="gap:6px"><input type="checkbox" id="g-bal" checked> Balance par/impar y bajos/altos</label></div>
+    <div class="plan-box" style="margin-top:14px;border:1.5px dashed var(--gold);border-radius:12px;padding:12px 14px">
+      <p style="margin:0 0 10px" id="plan-text"></p>
+      <button class="btn btn-gold" id="g-go">Generar combinaciones</button>
+      <p class="small muted" style="margin:10px 0 0" id="b-note">Prototipo: el pago del paquete es simulado y no se cobra nada.</p>
+    </div>
+    <div id="b-res" hidden></div>
+    <div class="sugg" id="g-out" aria-live="polite"></div>
+  </section>
+
+  <!-- EVALUACIÓN -->
+  <section class="card view" data-view="evaluacion" hidden>
+    <h1>Evaluación histórica contra el azar</h1>
+    <p>Probamos cada método en orden cronológico: para cada sorteo, el método solo usa los resultados anteriores, elige 6 números y contamos cuántos acertó. Así se evita usar datos del futuro. Si un método fuera mejor que el azar, tendría más aciertos promedio que la línea de referencia.</p>
+    <div class="chart" id="e-chart"></div>
+    <div class="tbl" style="margin-top:10px"><table>
+      <thead><tr><th>Método</th><th class="r">Sorteos probados</th><th class="r">Aciertos promedio</th><th class="r">Rango 95%</th><th>Resultado</th></tr></thead>
+      <tbody id="e-body"></tbody>
+    </table></div>
+    <div class="verdict" id="e-verdict"></div>
+  </section>
+
+  <!-- RESPONSABLE -->
+  <section class="card view" data-view="responsable" hidden>
+    <h1>Juego responsable</h1>
+    <p>Define cuánto quieres gastar al mes. NUMAX no te deja simular una compra que pase tu límite. Esto se guarda solo en este navegador.</p>
+    <div class="row"><label for="r-lim">Límite mensual (MXN)</label><input type="number" id="r-lim" min="0" step="10" value="300"></div>
+    <h3>Gastado este mes</h3>
+    <div class="meter" aria-hidden="true"><i id="r-bar" style="width:0%"></i></div>
+    <p class="num" id="r-text" style="margin-top:6px"></p>
+    <button class="btn btn-ghost" id="r-reset">Reiniciar contador del mes</button>
+    <h3>Recuerda</h3>
+    <ul class="small">
+      <li>Solo para mayores de 18 años.</li>
+      <li>Juega con dinero que puedas perder. El Melate es entretenimiento, no una inversión.</li>
+      <li>Ninguna app, sistema o estadística garantiza premios.</li>
+      <li>Si sientes que el juego te causa problemas, busca apoyo profesional. En México puedes llamar a la Línea de la Vida: <span class="num">800 911 2000</span>.</li>
+    </ul>
+  </section>
+
+  <!-- CUENTA -->
+  <section class="card view" data-view="cuenta" hidden>
+    <h1>Mi cuenta</h1>
+    <div class="grid3" id="c-stats"></div>
+    <h3>Mensajes</h3>
+    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="c-news"> Recibir el resumen semanal de NUMAX</label>
+    <h3>Mis jugadas</h3>
+    <p class="small muted" id="c-note">Cada compra simulada se guarda aquí. Pulsa "Simular sorteo" para ver cómo se calcularían tus aciertos cuando salga el resultado.</p>
+    <div class="plays" id="c-plays"></div>
+    <h3>Privacidad</h3>
+    <p class="small"><a href="#privacidad">Leer el aviso de privacidad</a></p>
+  </section>
+
+  <!-- PRIVACIDAD -->
+  <section class="card view" data-view="privacidad" hidden id="privacy">
+    <h1>Aviso de privacidad (borrador)</h1>
+    <p><b>Responsable.</b> JVSys, responsable de NUMAX, trata tus datos personales conforme a la ley mexicana de protección de datos personales en posesión de particulares.</p>
+    <p><b>Datos que pedimos.</b> Nombre, correo, fecha de nacimiento (para confirmar que eres mayor de edad), las combinaciones que generas o guardas, tu límite de gasto y la fecha y hora en que entras.</p>
+    <p><b>Para qué los usamos.</b> Para darte acceso, guardar tus jugadas y aciertos, aplicar tu límite de gasto y mejorar la app. Solo si lo aceptas, para enviarte el resumen semanal y ofertas de NUMAX.</p>
+    <p><b>Lo que no hacemos.</b> No vendemos tus datos. No te enviaremos mensajes que prometan premios ni que te inviten a gastar más de tu límite.</p>
+    <p><b>Tus derechos.</b> Puedes pedir acceso, corrección, cancelación u oposición al uso de tus datos (derechos ARCO) y retirar tu consentimiento escribiendo al correo de privacidad de JVSys.</p>
+    <p class="small muted">Borrador para revisión de un abogado antes de publicar.</p>
+  </section>
+
+  <footer>NUMAX es un prototipo conceptual de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. La compra es simulada: no se cobra dinero ni se emiten boletos. Nombre y marca pendientes de verificación legal.</footer>
+</main></div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- Servidor (Google Sheets vía Apps Script) ----------
+   Si window.NUMAX_API_URL tiene la dirección de tu Apps Script (termina en /exec),
+   los usuarios y pedidos se guardan en tu hoja de Google. Si está vacía, todo es prototipo local. */
+const API_URL=(window.NUMAX_API_URL||'').trim();
+const online=()=>/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(API_URL);
+async function api(action,data){
+  let r; try{r=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,data,token:store.get('token','')})});}
+  catch(e){return {ok:false,error:'No hay conexión con el servidor de NUMAX. Revisa tu internet e intenta de nuevo.'};}
+  try{const j=await r.json();if(j.code==='session'){forceLogout();}return j;}catch(e){return {ok:false,error:'El servidor de NUMAX respondió algo inesperado. Intenta de nuevo.'};}
+}
+function forceLogout(){store.set('token','');store.set('session',null);user=null;gate();}
+const N=56,K=6,TOTAL=32468436;
+const $=id=>document.getElementById(id);
+const C=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r);};
+const fmt=n=>n.toLocaleString('es-MX');
+const pad=n=>String(n).padStart(2,'0');
+let draws=[]; // {c, f:'dd/mm/aaaa', n:[6], a}
+let src='demo';
+
+/* ---------- Datos ---------- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function demoData(){
+  const r=mulberry(20261201), out=[]; let d=new Date(2026,10,29); // domingo 29 nov 2026
+  const back={0:2,3:2,5:2}; // dom->vie, mié->dom(previo), vie->mié
+  const dates=[]; for(let i=0;i<600;i++){dates.push(new Date(d)); const w=d.getDay(); d.setDate(d.getDate()-(w===0?2:w===5?2:4));}
+  dates.reverse();
+  dates.forEach((dt,i)=>{const p=[];while(p.length<7){const x=1+Math.floor(r()*N);if(!p.includes(x))p.push(x);}
+    out.push({c:4290-599+i,f:pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear(),n:p.slice(0,6).sort((a,b)=>a-b),a:p[6]});});
+  return out;
+}
+function parseCSV(txt){
+  const lines=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+  if(lines.length<2) return [];
+  const head=lines[0].split(/[,;]/).map(h=>h.trim().toUpperCase().replace(/"/g,''));
+  const iC=head.findIndex(h=>h.includes('CONCURSO'));
+  const iF=head.findIndex(h=>h.includes('FECHA'));
+  let iN=[1,2,3,4,5,6].map(k=>head.findIndex(h=>h==='R'+k||h==='F'+k||h==='N'+k||h==='NUM'+k));
+  const iA=head.findIndex(h=>h==='R7'||h==='F7'||h.includes('ADICIONAL'));
+  const out=[];
+  for(const l of lines.slice(1)){
+    const c=l.split(/[,;]/).map(x=>x.trim().replace(/"/g,''));
+    let n;
+    if(iN.every(i=>i>=0)) n=iN.map(i=>parseInt(c[i],10));
+    else n=c.filter((x,j)=>j!==iC&&j!==iF&&/^\d{1,2}$/.test(x)).map(Number).slice(0,6);
+    if(n.length!==6||n.some(x=>!(x>=1&&x<=N))||new Set(n).size!==6) continue;
+    const a=iA>=0?parseInt(c[iA],10):NaN;
+    out.push({c:iC>=0?parseInt(c[iC],10):out.length+1,f:iF>=0?c[iF]:'',n:n.sort((x,y)=>x-y),a:a>=1&&a<=N?a:null});
+  }
+  out.sort((x,y)=>x.c-y.c);
+  // Motor de calidad: quita concursos repetidos
+  return out.filter((d,i)=>i===0||d.c!==out[i-1].c);
+}
+function setData(list,kind,label){
+  draws=list; src=kind;
+  const pill=$('ds-pill');
+  if(kind==='demo'){pill.className='pill warn';pill.textContent='DATOS DE EJEMPLO';
+    $('ds-text').textContent='600 sorteos simulados al azar para mostrar cómo funciona. Carga el histórico oficial para ver datos reales.';}
+  else{pill.className='pill ok';pill.textContent='DATOS CARGADOS';
+    $('ds-text').textContent=fmt(list.length)+' sorteos de '+label+' (concursos '+list[0].c+' a '+list[list.length-1].c+').';}
+  renderAll();
+}
+$('csv').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>{const l=parseCSV(String(rd.result));
+    if(l.length<50){$('ds-pill').className='pill bad';$('ds-pill').textContent='ARCHIVO NO VÁLIDO';$('ds-text').textContent='No encontré al menos 50 sorteos con 6 números del 1 al 56 en ese archivo. Revisa que sea el histórico de Melate.';return;}
+    setData(l,'file','tu archivo');}; rd.readAsText(f);
+});
+
+/* ---------- Probabilidades ---------- */
+function renderOdds(){
+  $('odds').innerHTML=[6,5,4,3,2].map(k=>{const w=C(6,k)*C(50,6-k);return '<tr><td>'+k+' de 6</td><td class="r num">'+(w/TOTAL*100).toLocaleString('es-MX',{maximumSignificantDigits:3})+'%</td><td class="r num">'+fmt(Math.round(TOTAL/w))+'</td></tr>';}).join('');
+}
+
+/* ---------- Historial ---------- */
+function ballsHTML(ns,cls){return '<span class="balls">'+ns.map(n=>'<span class="ball sm '+(cls||'')+'">'+pad(n)+'</span>').join('')+'</span>';}
+function renderHist(){
+  const q=$('h-q').value.trim(); let list=draws.slice().reverse();
+  if(q){const v=parseInt(q,10); list=list.filter(d=>d.c===v||(v>=1&&v<=N&&d.n.includes(v)));}
+  const shown=list.slice(0,25);
+  $('h-body').innerHTML=shown.map(d=>'<tr><td class="num">'+d.c+'</td><td class="num">'+d.f+'</td><td>'+ballsHTML(d.n)+'</td><td>'+(d.a?ballsHTML([d.a],'add'):'—')+'</td></tr>').join('')||'<tr><td colspan="4">Sin resultados para esa búsqueda.</td></tr>';
+  $('h-foot').textContent=q?('Encontré '+fmt(list.length)+' sorteos'+(list.length>25?'; muestro los 25 más recientes.':'.')):'Muestro los 25 sorteos más recientes.';
+  const sums=draws.map(d=>d.n.reduce((a,b)=>a+b,0)), avg=sums.reduce((a,b)=>a+b,0)/sums.length;
+  const ev=draws.map(d=>d.n.filter(x=>x%2===0).length), bal=ev.filter(e=>e>=2&&e<=4).length/ev.length;
+  const consec=draws.filter(d=>d.n.some((x,i)=>i>0&&x===d.n[i-1]+1)).length/draws.length;
+  $('h-stats').innerHTML=[
+    [fmt(draws.length),'sorteos en el historial'],
+    [avg.toFixed(0),'suma promedio de los 6 (azar: 171)'],
+    [(bal*100).toFixed(0)+'%','con 2 a 4 pares (azar: 87%)'],
+    [(consec*100).toFixed(0)+'%','con al menos 2 seguidos (azar: 47%)']
+  ].map(s=>'<div class="stat"><div class="v">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
+}
+
+/* ---------- Explorador ---------- */
+function freq(list){const f=new Array(N+1).fill(0);list.forEach(d=>d.n.forEach(x=>f[x]++));return f;}
+function renderExplorer(){
+  const w=+$('x-win').value, list=w?draws.slice(-w):draws, n=list.length, f=freq(list);
+  const p=K/N, exp=n*p, sd=Math.sqrt(n*p*(1-p)), lo=exp-1.96*sd, hi=exp+1.96*sd;
+  const max=Math.max(...f.slice(1),hi)*1.1, W=560,H=210,L=30,B=24,T=10, bw=(W-L-6)/N;
+  const y=v=>T+(H-T-B)*(1-v/max);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Frecuencia de cada número">';
+  const ticks=niceTicks(max); ticks.forEach(t=>{s+='<line x1="'+L+'" x2="'+W+'" y1="'+y(t)+'" y2="'+y(t)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-4)+'" y="'+(y(t)+3)+'" font-size="9" text-anchor="end" fill="var(--muted)" font-family="JetBrains Mono,monospace">'+t+'</text>';});
+  s+='<rect x="'+L+'" y="'+y(hi)+'" width="'+(W-L)+'" height="'+(y(lo)-y(hi))+'" fill="var(--band)"/>';
+  for(let i=1;i<=N;i++){const x=L+3+(i-1)*bw, out=f[i]>hi||f[i]<lo;
+    s+='<rect x="'+(x+1)+'" y="'+y(f[i])+'" width="'+(bw-2)+'" height="'+(y(0)-y(f[i]))+'" rx="1.5" fill="'+(out?'var(--gold-ink)':'var(--bar)')+'"><title>Número '+i+': '+f[i]+' veces</title></rect>';
+    if(i===1||i%5===0) s+='<text x="'+(x+bw/2)+'" y="'+(H-8)+'" font-size="9" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono,monospace">'+i+'</text>';}
+  s+='<line x1="'+L+'" x2="'+W+'" y1="'+y(exp)+'" y2="'+y(exp)+'" stroke="var(--gold)" stroke-width="2"/></svg>';
+  $('x-chart').innerHTML=s;
+  // Prueba ji cuadrada, 55 grados de libertad, crítico 5% = 73.31
+  let chi=0; for(let i=1;i<=N;i++) chi+=(f[i]-exp)**2/exp;
+  const outs=f.slice(1).filter(v=>v>hi||v<lo).length;
+  $('x-verdict').innerHTML='<b>'+(chi<73.31?'La variación es la que se espera del azar.':'La variación es mayor a la usual; vale la pena revisar la calidad de los datos.')+'</b> En '+fmt(n)+' sorteos cada número debería salir unas <span class="num">'+exp.toFixed(1)+'</span> veces. '+outs+' de 56 números quedan fuera de la franja; por azar se esperan unos 3. Prueba ji cuadrada: <span class="num">'+chi.toFixed(1)+'</span> (el límite para sospechar es 73.3).';
+  const idx=[...Array(N).keys()].map(i=>i+1).sort((a,b)=>f[b]-f[a]);
+  $('x-hotcold').innerHTML='<div class="stat"><div class="k">Más frecuentes</div>'+ballsHTML(idx.slice(0,6).sort((a,b)=>a-b))+'</div><div class="stat"><div class="k">Menos frecuentes</div>'+ballsHTML(idx.slice(-6).sort((a,b)=>a-b),'me')+'</div>';
+}
+function niceTicks(max){const step=max>200?50:max>100?25:max>40?10:5;const t=[];for(let v=0;v<=max;v+=step)t.push(v);return t;}
+
+/* ---------- Generador ---------- */
+function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+function pickFrom(pool,k,taken){const p=pool.filter(x=>!taken.includes(x));const o=[];while(o.length<k&&p.length)o.push(p.splice(rnd(p.length),1)[0]);return o;}
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+function patterns(c){const s=[...c].sort((a,b)=>a-b),r=[];
+  if(s.filter(n=>n<=31).length>=5) r.push('casi todos podrían ser fechas');
+  let run=1,mx=1;for(let i=1;i<6;i++){run=s[i]===s[i-1]+1?run+1:1;mx=Math.max(mx,run);} if(mx>=3) r.push(mx+' seguidos');
+  for(const m of [5,7,10]) if(s.filter(n=>n%m===0).length>=4) r.push('muchos múltiplos de '+m);
+  const dec={};s.forEach(n=>dec[n/10|0]=(dec[n/10|0]||0)+1); if(Math.max(...Object.values(dec))>=4) r.push('4 en la misma decena');
+  return r;}
+function balanced(c){const e=c.filter(n=>n%2===0).length,l=c.filter(n=>n<=28).length;return e>=2&&e<=4&&l>=2&&l<=4;}
+function weightedPick(weights,k){const o=[];const w=weights.slice();for(let j=0;j<k;j++){let tot=0;for(let i=1;i<=N;i++)if(!o.includes(i))tot+=w[i];let r=Math.random()*tot;for(let i=1;i<=N;i++){if(o.includes(i))continue;r-=w[i];if(r<=0){o.push(i);break;}}}return o;}
+function birthNums(){const v=$('g-date').value;if(!v)return[];const[y,m,d]=v.split('-').map(Number);const sum=[...(''+d+m+y)].reduce((a,b)=>a+ +b,0);return[...new Set([d,m,y%100,sum,d+m].filter(n=>n>=1&&n<=N))];}
+function genOne(method,i){
+  const bal=$('g-bal').checked, f=freq(draws.slice(-300));
+  for(let t=0;t<4000;t++){
+    let c,me=[];
+    if(method==='random'||method==='smart') c=pickFrom(range(1,N),6,[]);
+    else if(method==='hot'||method==='cold'){const mean=f.slice(1).reduce((a,b)=>a+b,0)/N;const w=f.map((v,j)=>j===0?0:Math.max(.05,method==='hot'?Math.pow(v/mean,4):Math.pow(mean/Math.max(v,1),4)));c=weightedPick(w,6);}
+    else{const b=birthNums();const k=Math.min(b.length,i%2?2:3);for(let j=0;j<k;j++)me.push(b[(i+j)%b.length]);me=[...new Set(me)];c=[...me,...pickFrom(range(32,N),6-me.length,me)];}
+    if(method==='smart'&&(patterns(c).length||c.filter(n=>n>31).length<3)) continue;
+    if(bal&&method!=='birth'&&!balanced(c)) continue;
+    return {n:c.sort((a,b)=>a-b),me};
+  }
+  return {n:pickFrom(range(1,N),6,[]).sort((a,b)=>a-b),me:[]};
+}
+const methodWhy={smart:'Al azar, filtrada para evitar patrones que juega mucha gente.',random:'Al azar, sin filtros. Es la referencia de comparación.',hot:'Sesgada hacia los números que más salieron en los últimos 300 sorteos.',cold:'Sesgada hacia los números que menos salieron en los últimos 300 sorteos.',birth:'Incluye números de tu fecha y el resto al azar entre 32 y 56.'};
+let combos=[];
+/* ---------- Plan: 3 gratis, luego paquetes de 5 ---------- */
+const FREE=3, PACK=5, PACK_PRICE=29; // SUPUESTO: precio del paquete. Cámbialo aquí y en Code.gs (PACK_PRICE).
+function freeLeft(){const u=typeof users==='function'&&user?users()[user]:null;if(!u)return 0;return u.server?(u.freeLeft==null?FREE:u.freeLeft):Math.max(0,FREE-(u.freeUsed||0));}
+function renderPlan(){const f=freeLeft(), b=$('g-go');
+  b.textContent=f>0?'Generar '+f+' combinaciones gratis':'Comprar paquete de 5 combinaciones · $'+PACK_PRICE;
+  b.className='btn '+(f>0?'btn-gold':'btn-navy');
+  $('plan-text').innerHTML=f>0?'Tienes <b>'+f+' combinaciones gratis</b>. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.':'Ya usaste tus combinaciones gratis. Cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.';}
+function method(){return document.querySelector('input[name=m]:checked').value;}
+function showCombos(list,m){
+  $('g-out').innerHTML=list.map((c,i)=>{const e=c.n.filter(x=>x%2===0).length,l=c.n.filter(x=>x<=28).length,p=patterns(c.n);
+    return '<div class="sug"><span class="l">'+'ABCDE'[i]+'</span><span class="balls">'+c.n.map(n=>'<span class="ball'+(c.me.includes(n)?' me':'')+'">'+pad(n)+'</span>').join('')+'</span><p class="why">'+methodWhy[m]+' '+e+' pares y '+(6-e)+' impares, '+l+' bajos y '+(6-l)+' altos'+(p.length?'. Ojo: '+p.join(', '):'')+'. Probabilidad de 6 aciertos: 1 en 32,468,436, igual que cualquier otra.</p></div>';}).join('');
+}
+const NOT_TICKET='Esto es el servicio de combinaciones NUMAX; no es un boleto oficial de Melate. Para participar, registra tus números en un expendio autorizado de la Lotería Nacional.';
+async function go(){
+  const m=method(), f=freeLeft(), box=$('b-res'), btn=$('g-go'); box.hidden=true;
+  if(f>0){
+    const list=Array.from({length:f},(_,i)=>genOne(m,i)); let ref;
+    if(online()){btn.disabled=true;const res=await api('free',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
+      if(!res.ok){box.hidden=false;box.className='badbox';box.innerHTML='<b>No pudimos entregarte tus combinaciones.</b> '+res.error;return;}
+      const u=users();u[user].freeLeft=res.gratis_restantes;saveUsers(u);ref=res.folio;}
+    else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+list.length;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
+    combos=list; showCombos(list,m);
+    box.hidden=false;box.className='okbox';box.innerHTML='<b>Tus '+list.length+' combinaciones gratis.</b> Quedaron guardadas en Mi cuenta con el folio <span class="num">'+ref+'</span>. '+NOT_TICKET;
+  } else {
+    const lim=+$('r-lim').value||0, cost=PACK_PRICE;
+    if(!online()&&lim&&spent.v+cost>lim){box.hidden=false;box.className='badbox';box.innerHTML='<b>Esta compra pasa tu límite mensual.</b> Llevas $'+fmt(spent.v)+' de $'+fmt(lim)+'. Puedes cambiar el límite en Juego responsable.';return;}
+    const list=Array.from({length:PACK},(_,i)=>genOne(m,i));
+    if(online()){btn.disabled=true;box.hidden=false;box.className='note';box.textContent='Registrando tu pedido…';
+      const res=await api('order',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
+      if(!res.ok){box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
+      $('g-out').innerHTML='';
+      box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
+    } else {
+      spent.v+=cost;store.set('spent',spent);renderLimit();combos=list;showCombos(list,m);
+      const ref='NUMAX-'+Date.now().toString(36).toUpperCase();savePlay(ref,['Paquete de 5'],cost);
+      box.hidden=false;box.className='okbox';box.innerHTML='<b>Pago simulado aprobado.</b> Paquete de 5 combinaciones, folio <span class="num">'+ref+'</span>, $'+fmt(cost)+'. No se cobró dinero. '+NOT_TICKET;
+    }
+  }
+  renderPlan();
+}
+document.querySelectorAll('input[name=m]').forEach(r=>r.addEventListener('change',()=>{$('g-birth').hidden=method()!=='birth';}));
+$('g-go').addEventListener('click',go);
+
+/* ---------- Compra simulada + límite ---------- */
+const store={get(k,d){try{const v=localStorage.getItem('numax.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('numax.'+k,JSON.stringify(v));}catch(e){}}};
+const monthKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1);};
+let spent=store.get('spent',{m:monthKey(),v:0}); if(spent.m!==monthKey()) spent={m:monthKey(),v:0};
+
+function renderLimit(){const lim=Math.max(0,+$('r-lim').value||0);$('r-bar').style.width=(lim?Math.min(100,spent.v/lim*100):0)+'%';
+  $('r-text').textContent='$'+fmt(spent.v)+' de $'+fmt(lim)+(spent.v>=lim&&lim?' · llegaste a tu límite':'');}
+$('r-lim').value=store.get('limit',300);
+$('r-lim').addEventListener('input',()=>{store.set('limit',+$('r-lim').value||0);renderLimit();});
+$('r-reset').addEventListener('click',()=>{spent={m:monthKey(),v:0};store.set('spent',spent);renderLimit();});
+
+
+/* ---------- Evaluación cronológica ---------- */
+function evaluate(){
+  const start=Math.min(100,Math.floor(draws.length/3)), r=mulberry(7);
+  const meth={'Azar puro (referencia)':[], 'Números frecuentes':[], 'Números atrasados':[], 'Azar inteligente':[]};
+  const f=new Array(N+1).fill(0); for(let i=0;i<start;i++) draws[i].n.forEach(x=>f[x]++);
+  const rpick=filter=>{for(;;){const p=[];while(p.length<6){const x=1+Math.floor(r()*N);if(!p.includes(x))p.push(x);}if(!filter||(!patterns(p).length&&p.filter(n=>n>31).length>=3))return p;}};
+  for(let t=start;t<draws.length;t++){
+    const win=draws[t].n, idx=[...Array(N).keys()].map(i=>i+1).sort((a,b)=>f[b]-f[a]||a-b);
+    const hits=p=>p.filter(x=>win.includes(x)).length;
+    meth['Azar puro (referencia)'].push(hits(rpick(false)));
+    meth['Números frecuentes'].push(hits(idx.slice(0,6)));
+    meth['Números atrasados'].push(hits(idx.slice(-6)));
+    meth['Azar inteligente'].push(hits(rpick(true)));
+    win.forEach(x=>f[x]++);
+  }
+  const E=36/56;
+  const rows=Object.entries(meth).map(([k,v])=>{const n=v.length,m=v.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/(n-1)),h=1.96*sd/Math.sqrt(n);return{k,n,m,lo:m-h,hi:m+h};});
+  $('e-body').innerHTML=rows.map(r=>{const tag=r.k.startsWith('Azar puro')?'<span class="pill warn">Referencia</span>':r.lo>E?'<span class="pill ok">Arriba del azar</span>':r.hi<E?'<span class="pill bad">Abajo del azar</span>':'<span class="pill warn">Igual que el azar</span>';
+    return '<tr><td>'+r.k+'</td><td class="r num">'+fmt(r.n)+'</td><td class="r num">'+r.m.toFixed(3)+'</td><td class="r num">'+r.lo.toFixed(3)+' a '+r.hi.toFixed(3)+'</td><td>'+tag+'</td></tr>';}).join('');
+  // gráfica de intervalos
+  const W=560,H=40+rows.length*34,L=170,R=20,mn=.4,mx=.9,x=v=>L+(W-L-R)*(v-mn)/(mx-mn);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Aciertos promedio por método con rango de 95%">';
+  [.4,.5,.6,.7,.8,.9].forEach(t=>{s+='<line x1="'+x(t)+'" x2="'+x(t)+'" y1="8" y2="'+(H-22)+'" stroke="var(--line)"/><text x="'+x(t)+'" y="'+(H-8)+'" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono,monospace">'+t.toFixed(1)+'</text>';});
+  s+='<line x1="'+x(E)+'" x2="'+x(E)+'" y1="4" y2="'+(H-22)+'" stroke="var(--gold)" stroke-width="2" stroke-dasharray="4 3"/>';
+  rows.forEach((r,i)=>{const yy=24+i*34;s+='<text x="'+(L-10)+'" y="'+(yy+4)+'" font-size="11" text-anchor="end" fill="var(--ink)" font-family="Inter,sans-serif">'+r.k+'</text><line x1="'+x(Math.max(mn,r.lo))+'" x2="'+x(Math.min(mx,r.hi))+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--bar)" stroke-width="3" stroke-linecap="round"/><circle cx="'+x(r.m)+'" cy="'+yy+'" r="5" fill="var(--gold-ink)"/>';});
+  s+='</svg>'; $('e-chart').innerHTML=s;
+  const any=rows.some(r=>r.lo>E);
+  $('e-verdict').innerHTML='<b>'+(any?'Algún método salió arriba del azar en esta muestra.':'Ningún método supera al azar.')+'</b> La línea punteada es el promedio que da el azar: <span class="num">0.643</span> aciertos por combinación. '+(any?'Con tantas comparaciones, un resultado así puede ser casualidad; habría que confirmarlo con sorteos nuevos antes de afirmar algo.':'Es lo que predice la teoría: los resultados pasados no ayudan a adivinar los próximos.')+(src==='demo'?' (Estos son datos de ejemplo.)':'');
+}
+
+/* ---------- Cuentas (prototipo, solo en este navegador) ---------- */
+let user=null;
+async function hash(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('numax:'+t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return 'x'+t.length;}}
+const users=()=>store.get('users',{}), saveUsers=u=>store.set('users',u);
+function age(iso){const b=new Date(iso+'T12:00:00'),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a;}
+function logEvent(type){const u=users();if(!user||!u[user])return;(u[user].events=u[user].events||[]).push({t:Date.now(),type});u[user].last=Date.now();if(type==='login')u[user].logins=(u[user].logins||0)+1;saveUsers(u);}
+function signIn(mail){user=mail;store.set('session',mail);logEvent('login');gate();}
+function gate(){
+  const u=users(), on=!!(user&&u[user]);
+  $('auth').hidden=on; $('appnav').hidden=!on; $('appmain').hidden=!on; $('who').hidden=!on;
+  if(on){$('who-name').textContent=u[user].name.split(' ')[0];renderAccount();renderPlan();show();}
+}
+function authTab(reg){$('a-tab-reg').setAttribute('aria-pressed',reg);$('a-tab-log').setAttribute('aria-pressed',!reg);$('f-reg').hidden=!reg;$('f-log').hidden=reg;}
+$('a-tab-reg').addEventListener('click',()=>authTab(true)); $('a-tab-log').addEventListener('click',()=>authTab(false));
+$('priv-link').addEventListener('click',e=>{e.preventDefault();const b=$('priv-box');b.innerHTML=$('privacy').innerHTML;b.hidden=!b.hidden;});
+$('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-err');
+  const name=$('r-name').value.trim(), mail=$('r-mail').value.trim().toLowerCase(), pass=$('r-pass').value, birth=$('r-birth').value;
+  if(!name) return er.textContent='Escribe tu nombre.';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return er.textContent='Escribe un correo válido, por ejemplo nombre@correo.com.';
+  if(pass.length<8) return er.textContent='La contraseña necesita al menos 8 caracteres.';
+  if(!birth) return er.textContent='Escribe tu fecha de nacimiento.';
+  if(age(birth)<18) return er.textContent='NUMAX es solo para mayores de 18 años.';
+  if(!$('r-priv').checked) return er.textContent='Para crear tu cuenta necesitas aceptar el aviso de privacidad.';
+  if(online()){
+    const btn=e.submitter||$('f-reg').querySelector('button[type=submit]');btn.disabled=true;er.textContent='Creando tu cuenta…';
+    const res=await api('register',{nombre:name,correo:mail,password:pass,fecha_nacimiento:birth,acepta_privacidad:true,acepta_mensajes:$('r-news').checked});
+    btn.disabled=false; if(!res.ok) return er.textContent=res.error;
+    store.set('token',res.token); cacheServerUser(res.user); er.textContent=''; return signIn(mail);
+  }
+  const u=users(); if(u[mail]) return er.textContent='Ya existe una cuenta con ese correo. Usa "Entrar".';
+  u[mail]={name,birth,pass:await hash(pass),news:$('r-news').checked,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);er.textContent='';signIn(mail);});
+function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes});saveUsers(u);
+  if(su.limite_mensual!==undefined){$('r-lim').value=su.limite_mensual;store.set('limit',su.limite_mensual);}}
+$('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('l-mail').value.trim().toLowerCase(),u=users();
+  if(online()){$('l-err').textContent='Entrando…';const res=await api('login',{correo:mail,password:$('l-pass').value});
+    if(!res.ok) return $('l-err').textContent=res.error; store.set('token',res.token);cacheServerUser(res.user);$('l-err').textContent='';return signIn(mail);}
+  if(!u[mail]||u[mail].pass!==await hash($('l-pass').value)) return $('l-err').textContent='El correo o la contraseña no coinciden.';
+  $('l-err').textContent='';signIn(mail);});
+$('a-demo').addEventListener('click',async()=>{const mail='demo@numax.mx',u=users();if(!u[mail]){u[mail]={name:'Usuario de ejemplo',birth:'1990-07-14',pass:await hash('numax2026'),news:true,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);}signIn(mail);});
+$('logout').addEventListener('click',()=>{logEvent('logout');user=null;store.set('session',null);store.set('token','');location.hash='';gate();});
+$('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-news').checked;saveUsers(u);if(online())api('prefs',{acepta_mensajes:$('c-news').checked});});
+let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
+function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
+  u[user].plays.unshift({ref,t:Date.now(),c:next,games,cost,combos:combos.map(c=>c.n),result:null});saveUsers(u);renderAccount();}
+async function renderServerOrders(){
+  $('c-plays').innerHTML='<p class="small muted">Cargando tus pedidos…</p>';
+  const res=await api('myOrders',{}); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
+  $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
+  $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
+    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>')+
+    String(p.combinaciones||'').split(' | ').filter(Boolean).map(c=>'<span class="balls">'+c.split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span>').join('')+'</div>').join(''):'<p class="small muted">Todavía no tienes pedidos. Ve al Generador para hacer el primero.</p>';
+}
+function renderAccount(){
+  const u=users()[user]; if(!u) return; $('c-news').checked=!!u.news;
+  if(online()){ renderServerOrders(); return; }
+  const done=u.plays.filter(p=>p.result), hits=done.flatMap(p=>p.combos.map(c=>c.filter(x=>p.result.includes(x)).length));
+  const best=hits.length?Math.max(...hits):0, avg=hits.length?hits.reduce((a,b)=>a+b,0)/hits.length:0;
+  $('c-stats').innerHTML=[[u.name,'cuenta de '+user],[fmt(u.logins||0),'veces que has entrado'],[fmt(u.plays.length),'jugadas guardadas'],[hits.length?best+' de 6':'—','tu mejor resultado'],[hits.length?avg.toFixed(2):'—','aciertos promedio (azar: 0.64)']]
+    .map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
+  $('c-plays').innerHTML=u.plays.length?u.plays.map((p,i)=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.ref+'</b><span class="small muted">Concurso '+p.c+' · '+p.games.join(' + ')+' · $'+fmt(p.cost)+'</span></div>'+
+    (p.result?'<div class="small">Resultado: '+ballsHTML(p.result,'add')+'</div>':'')+
+    p.combos.map(c=>'<div class="row" style="gap:8px">'+'<span class="balls">'+c.map(n=>'<span class="ball sm'+(p.result&&p.result.includes(n)?' hit':'')+'">'+pad(n)+'</span>').join('')+'</span>'+(p.result?'<span class="pill '+(c.filter(x=>p.result.includes(x)).length>=3?'ok':'warn')+'">'+c.filter(x=>p.result.includes(x)).length+' aciertos</span>':'')+'</div>').join('')+
+    (p.result?'':'<div><button class="btn btn-ghost small" data-sim="'+i+'" style="padding:6px 10px">Simular sorteo</button></div>')+'</div>').join(''):'<p class="small muted">Todavía no tienes jugadas. Ve al Generador y simula una compra.</p>';
+}
+$('c-plays').addEventListener('click',e=>{const b=e.target.closest('[data-sim]');if(!b)return;const u=users(),p=u[user].plays[+b.dataset.sim];
+  p.result=pickFrom(range(1,N),6,[]).sort((a,b)=>a-b);saveUsers(u);renderAccount();});
+
+/* ---------- Navegación ---------- */
+const views=['inicio','historial','explorador','generador','evaluacion','responsable','cuenta','privacidad'];
+function show(){const h=location.hash.slice(1),v=views.includes(h)?h:'inicio';
+  document.querySelectorAll('.view').forEach(s=>s.hidden=s.dataset.view!==v);
+  document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));}
+window.addEventListener('hashchange',()=>{show();if(location.hash==='#cuenta'&&user)renderAccount();});
+$('h-q').addEventListener('input',renderHist); $('x-win').addEventListener('change',renderExplorer);
+
+function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige un método y pulsa el botón dorado. Cada combinación viene con su explicación.</p>';}
+if(online()){
+  $('a-demo').hidden=true;
+  $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Nunca guardamos tu contraseña, solo una huella cifrada.';
+  $('b-note').innerHTML='Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  $('c-note').textContent='Tus pedidos registrados en NUMAX.';
+}
+renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate();
+// En el sitio, si existe melate.csv junto a esta página, se usa automáticamente.
+fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'));
+})();
+</script>
+
+</body>
+</html>
