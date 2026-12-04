@@ -316,6 +316,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="c-news"> Recibir el resumen semanal de NUMAX</label>
     <h3>Mis jugadas</h3>
     <p class="small muted" id="c-note">Cada compra simulada se guarda aquí. Pulsa "Simular sorteo" para ver cómo se calcularían tus aciertos cuando salga el resultado.</p>
+    <div id="c-pay" hidden></div>
     <div class="plays" id="c-plays"></div>
     <h3>Privacidad</h3>
     <p class="small"><a href="#privacidad">Leer el aviso de privacidad</a></p>
@@ -327,6 +328,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <p><b>Responsable.</b> JVSys, responsable de NUMAX, trata tus datos personales conforme a la ley mexicana de protección de datos personales en posesión de particulares.</p>
     <p><b>Datos que pedimos.</b> Nombre, correo, fecha de nacimiento (para confirmar que eres mayor de edad), las combinaciones que generas o guardas, tu límite de gasto y la fecha y hora en que entras.</p>
     <p><b>Para qué los usamos.</b> Para darte acceso, guardar tus jugadas y aciertos, aplicar tu límite de gasto y mejorar la app. Solo si lo aceptas, para enviarte el resumen semanal y ofertas de NUMAX.</p>
+    <p><b>Pagos.</b> Los pagos los procesa Mercado Pago. NUMAX no recibe ni guarda los datos de tu tarjeta; solo guarda el folio, el monto y si el pago se aprobó.</p>
     <p><b>Lo que no hacemos.</b> No vendemos tus datos. No te enviaremos mensajes que prometan premios ni que te inviten a gastar más de tu límite.</p>
     <p><b>Tus derechos.</b> Puedes pedir acceso, corrección, cancelación u oposición al uso de tus datos (derechos ARCO) y retirar tu consentimiento escribiendo al correo de privacidad de JVSys.</p>
     <p class="small muted">Borrador para revisión de un abogado antes de publicar.</p>
@@ -513,7 +515,9 @@ async function go(){
       const res=await api('order',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
       $('g-out').innerHTML='';
-      box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
+      if(res.pay_url){box.className='okbox';box.innerHTML='<b>Pedido '+res.folio+' por $'+fmt(res.total)+'.</b> Te estamos llevando a Mercado Pago para pagar. Si no se abre, <a href="'+res.pay_url+'">pulsa aquí</a>. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se apruebe el pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
+        store.set('lastFolio',res.folio); setTimeout(()=>{location.href=res.pay_url;},1200); return;}
+      box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. '+(res.aviso||'Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.')+'<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
     } else {
       spent.v+=cost;store.set('spent',spent);renderLimit();combos=list;showCombos(list,m);
       const ref='NUMAX-'+Date.now().toString(36).toUpperCase();savePlay(ref,['Paquete de 5'],cost);
@@ -573,7 +577,7 @@ async function hash(t){try{const b=await crypto.subtle.digest('SHA-256',new Text
 const users=()=>store.get('users',{}), saveUsers=u=>store.set('users',u);
 function age(iso){const b=new Date(iso+'T12:00:00'),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a;}
 function logEvent(type){const u=users();if(!user||!u[user])return;(u[user].events=u[user].events||[]).push({t:Date.now(),type});u[user].last=Date.now();if(type==='login')u[user].logins=(u[user].logins||0)+1;saveUsers(u);}
-function signIn(mail){user=mail;store.set('session',mail);logEvent('login');gate();}
+function signIn(mail){user=mail;store.set("session",mail);logEvent("login");gate();payReturn();}
 function gate(){
   const u=users(), on=!!(user&&u[user]);
   $('auth').hidden=on; $('appnav').hidden=!on; $('appmain').hidden=!on; $('who').hidden=!on;
@@ -611,12 +615,31 @@ $('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-new
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
 function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
   u[user].plays.unshift({ref,t:Date.now(),c:next,games,cost,combos:combos.map(c=>c.n),result:null});saveUsers(u);renderAccount();}
+async function payNow(folio,btn){btn.disabled=true;btn.textContent='Abriendo Mercado Pago…';
+  const res=await api('payLink',{folio});
+  if(res.ok&&res.pay_url){store.set('lastFolio',folio);location.href=res.pay_url;return;}
+  btn.disabled=false;btn.textContent='Pagar ahora con Mercado Pago';
+  if(res.ok&&res.estado==='pagado'){renderServerOrders();return;}
+  $('c-pay').hidden=false;$('c-pay').className='badbox';$('c-pay').textContent=res.error||'No pudimos abrir Mercado Pago.';}
+$('c-plays').addEventListener('click',e=>{const b=e.target.closest('.pay-now');if(b)payNow(b.dataset.folio,b);});
+// Al regresar de Mercado Pago llega ?folio=...&pago=ok|pendiente|error
+async function payReturn(){
+  const q=new URLSearchParams(location.search), folio=q.get('folio')||q.get('external_reference'), pago=q.get('pago');
+  if(!folio||!pago||!online()||!user)return;
+  history.replaceState(null,'',location.pathname+'#cuenta'); show();
+  const box=$('c-pay'); box.hidden=false; box.className='note'; box.textContent='Revisando tu pago con Mercado Pago…';
+  const res=await api('checkPay',{folio});
+  if(res.ok&&res.estado==='pagado'){box.className='okbox';box.innerHTML='<b>¡Pago aprobado!</b> Tus 5 combinaciones del pedido <span class="num">'+folio+'</span> ya están abajo. '+NOT_TICKET;}
+  else if(pago==='error'){box.className='badbox';box.innerHTML='<b>El pago no se completó.</b> No se te cobró. Puedes intentarlo otra vez con el botón "Pagar ahora" de tu pedido.';}
+  else{box.className='note';box.innerHTML='<b>Tu pago está en proceso.</b> Si pagaste en efectivo (OXXO u otra tienda) puede tardar unas horas. Tus combinaciones aparecerán aquí cuando Mercado Pago lo apruebe.';}
+  renderServerOrders();
+}
 async function renderServerOrders(){
   $('c-plays').innerHTML='<p class="small muted">Cargando tus pedidos…</p>';
   const res=await api('myOrders',{}); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
   $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
-    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>')+
+    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>'+(p.estado==='pendiente de pago'?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con Mercado Pago</button>':''))+
     String(p.combinaciones||'').split(' | ').filter(Boolean).map(c=>'<span class="balls">'+c.split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span>').join('')+'</div>').join(''):'<p class="small muted">Todavía no tienes pedidos. Ve al Generador para hacer el primero.</p>';
 }
 function renderAccount(){
@@ -646,10 +669,11 @@ function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();rende
 if(online()){
   $('a-demo').hidden=true;
   $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Nunca guardamos tu contraseña, solo una huella cifrada.';
-  $('b-note').innerHTML='Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  $('b-note').innerHTML='El pago se hace en Mercado Pago (tarjeta, OXXO o saldo). Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  document.querySelector('footer').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar. Pagos procesados por Mercado Pago.';
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
-renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate();
+renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate(); payReturn();
 // En el sitio, si existe melate.csv junto a esta página, se usa automáticamente.
 fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'));
 })();
