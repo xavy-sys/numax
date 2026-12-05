@@ -1,6 +1,6 @@
 /**
  * NUMAX · Registro de usuarios y pedidos en Google Sheets (sin costo)
- * JVSys · versión 1.0.0 · diciembre 2026
+ * JVSys · versión 1.1.0 · diciembre 2026
  *
  * Cómo funciona:
  *   - La app NUMAX (numax.jvsys.com.mx) manda los datos a este programa.
@@ -8,6 +8,10 @@
  *   - Modelo: 3 combinaciones gratis por cuenta; después, paquetes de 5 combinaciones.
  *   - Las contraseñas NUNCA se guardan: solo una huella (hash) con sal.
  *   - El precio lo calcula este programa, no la página, para que nadie lo altere.
+ *   - Cobro con Mercado Pago (Checkout Pro). La llave secreta (Access Token) se
+ *     guarda en Propiedades del script con el nombre MP_ACCESS_TOKEN, nunca aquí
+ *     ni en index.html. Sin esa llave, los pedidos quedan "pendiente de pago" y
+ *     tú los marcas a mano como antes.
  *
  * Instalación: ver GUIA.md. Primero ejecuta la función setup() una vez.
  * Para pasar a Supabase después: exporta cada hoja a CSV; las columnas ya
@@ -20,6 +24,8 @@ var PACK_PRICE = 29;    // MXN por paquete (SUPUESTO: cámbialo aquí y en index
 var N = 56, K = 6;
 var SESSION_DAYS = 30;
 var HASH_ROUNDS = 300;
+var SITE_URL = 'https://numax.jvsys.com.mx/';   // a donde regresa el cliente después de pagar
+var MP_API = 'https://api.mercadopago.com';
 
 var SHEETS = {
   usuarios: ['id', 'fecha_registro', 'nombre', 'correo', 'fecha_nacimiento', 'acepta_privacidad',
@@ -47,6 +53,7 @@ function setup() {
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
   var def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+  Logger.log('Listo: pestañas preparadas.');
   return 'Listo';
 }
 
@@ -55,7 +62,9 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
-    var req = JSON.parse(e && e.postData ? e.postData.contents : '{}');
+    var req = JSON.parse(e && e.postData && e.postData.contents ? e.postData.contents : '{}');
+    // Aviso automático de Mercado Pago (webhook): no trae "action" de la app.
+    if (e && e.parameter && e.parameter.mp === '1') return out(mpWebhook(e.parameter, req));
     var fn = ACTIONS[req.action];
     if (!fn) return out({ ok: false, error: 'Acción desconocida.' });
     return out(fn(req.data || {}, req.token || ''));
@@ -68,7 +77,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return out({ ok: true, servicio: 'NUMAX', version: '1.0.0' });
+  return out({ ok: true, servicio: 'NUMAX', version: '1.1.0', cobro: mpToken() ? 'Mercado Pago' : 'manual' });
 }
 
 var ACTIONS = {
@@ -141,13 +150,45 @@ var ACTIONS = {
     var folio = newFolio('NMX');
     append('pedidos', { folio: folio, fecha: new Date(), correo: correo, nombre: u.data.nombre, producto: 'Paquete de ' + PACK,
       metodo: clean(d.metodo, 20), combinaciones: fmtCombos(combos), num_combinaciones: combos.length, total_mxn: total,
-      estado: 'pendiente de pago', metodo_pago: '', notas: '' });
+      estado: 'pendiente de pago', metodo_pago: mpToken() ? 'Mercado Pago' : '', notas: '' });
     log(correo, 'pedido', folio);
-    return { ok: true, folio: folio, total: total, estado: 'pendiente de pago' };
+    var res = { ok: true, folio: folio, total: total, estado: 'pendiente de pago' };
+    if (mpToken()) {
+      var link = mpPreference(folio, total, correo, u.data.nombre);
+      if (link) res.pay_url = link;
+      else res.aviso = 'Tu pedido quedó registrado, pero no pudimos abrir Mercado Pago. Intenta pagar desde Mi cuenta en unos minutos.';
+    }
+    return res;
+  },
+
+  // Botón "Pagar ahora" en Mi cuenta: crea un enlace de pago nuevo para un pedido pendiente.
+  payLink: function (d, token) {
+    var correo = checkToken(token); if (!correo) return fail('Tu sesión terminó. Vuelve a entrar.', 'session');
+    var p = findOrder(clean(d.folio, 40));
+    if (!p || p.data.correo !== correo) return fail('No encontré ese pedido.');
+    if (p.data.estado !== 'pendiente de pago') return fail('Este pedido ya no está pendiente de pago.');
+    if (!mpToken()) return fail('El pago en línea todavía no está activo. Escríbenos para pagar tu pedido.');
+    if (mpSync(p)) return { ok: true, estado: 'pagado' };
+    var link = mpPreference(p.data.folio, Number(p.data.total_mxn), correo, p.data.nombre);
+    return link ? { ok: true, pay_url: link } : fail('No pudimos abrir Mercado Pago. Intenta de nuevo en unos minutos.');
+  },
+
+  // Al regresar de Mercado Pago: revisa con Mercado Pago si ese pedido ya se pagó.
+  checkPay: function (d, token) {
+    var correo = checkToken(token); if (!correo) return fail('Tu sesión terminó. Vuelve a entrar.', 'session');
+    var p = findOrder(clean(d.folio, 40));
+    if (!p || p.data.correo !== correo) return fail('No encontré ese pedido.');
+    if (p.data.estado === 'pendiente de pago' && mpToken()) mpSync(p);
+    return { ok: true, folio: p.data.folio, estado: p.data.estado };
   },
 
   myOrders: function (d, token) {
     var correo = checkToken(token); if (!correo) return fail('Tu sesión terminó. Vuelve a entrar.', 'session');
+    if (mpToken()) {
+      // Revisa con Mercado Pago hasta 3 pedidos pendientes recientes (por si el aviso automático no llegó).
+      readAll('pedidos').filter(function (r) { return r.correo === correo && r.estado === 'pendiente de pago' && r.metodo_pago === 'Mercado Pago'; })
+        .reverse().slice(0, 3).forEach(function (r) { var p = findOrder(r.folio); if (p) mpSync(p); });
+    }
     var rows = readAll('pedidos').filter(function (r) { return r.correo === correo; }).reverse().slice(0, 50);
     return { ok: true, pedidos: rows.map(function (r) {
       var visible = r.estado === 'pagado' || r.estado === 'entregado';
@@ -229,7 +270,95 @@ function spentThisMonth(correo) {
   var now = new Date(), y = now.getFullYear(), m = now.getMonth();
   return readAll('pedidos').filter(function (r) {
     var f = new Date(r.fecha);
-    return r.correo === correo && f.getFullYear() === y && f.getMonth() === m && r.estado !== 'cancelado';
+    // Cuenta lo pagado y los pedidos pendientes de las últimas 2 horas (pueden estar pagándose).
+    var vivo = r.estado === 'pagado' || (r.estado === 'pendiente de pago' && now - f < 2 * 3600e3);
+    return r.correo === correo && f.getFullYear() === y && f.getMonth() === m && vivo;
   }).reduce(function (a, r) { return a + (Number(r.total_mxn) || 0); }, 0);
 }
 function log(correo, tipo, detalle) { append('eventos', { fecha: new Date(), correo: correo, tipo: tipo, detalle: detalle }); }
+
+/* ---------- Mercado Pago ---------- */
+function mpToken() { return (PropertiesService.getScriptProperties().getProperty('MP_ACCESS_TOKEN') || '').trim(); }
+function mpFetch(method, path, body) {
+  var opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + mpToken() } };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); opt.headers['X-Idempotency-Key'] = Utilities.getUuid(); }
+  var r = UrlFetchApp.fetch(MP_API + path, opt), code = r.getResponseCode();
+  if (code >= 300) { console.error('Mercado Pago ' + code + ' ' + path + ': ' + r.getContentText().slice(0, 500)); return null; }
+  return JSON.parse(r.getContentText());
+}
+// Crea el enlace de pago (Checkout Pro). Devuelve la URL o '' si falló.
+function mpPreference(folio, total, correo, nombre) {
+  var back = SITE_URL + '?folio=' + encodeURIComponent(folio) + '&pago=';
+  var body = {
+    items: [{ id: 'NUMAX-PAQ' + PACK, title: 'NUMAX · Paquete de ' + PACK + ' combinaciones (servicio digital)',
+              description: 'Servicio de combinaciones NUMAX. No es un boleto de Melate.', category_id: 'services',
+              quantity: 1, unit_price: Number(total), currency_id: 'MXN' }],
+    payer: { email: correo, name: String(nombre || '') },
+    external_reference: folio,
+    back_urls: { success: back + 'ok', pending: back + 'pendiente', failure: back + 'error' },
+    auto_return: 'approved',
+    statement_descriptor: 'NUMAX'
+  };
+  var url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (x) {}
+  if (/\/exec$/.test(url)) body.notification_url = url + '?mp=1';   // aviso automático cuando se paga
+  var pref = mpFetch('post', '/checkout/preferences', body);
+  if (!pref || !pref.init_point) return '';
+  log(correo, 'mp_enlace', folio);
+  return pref.init_point;
+}
+// Marca un pedido como pagado si Mercado Pago confirma un pago aprobado por el monto correcto.
+function mpApply(p, pay) {
+  if (!pay || pay.status !== 'approved' || pay.external_reference !== p.data.folio) return false;
+  if (pay.currency_id !== 'MXN' || Number(pay.transaction_amount) < Number(p.data.total_mxn)) return false;
+  if (p.data.estado !== 'pagado') {
+    p.set('estado', 'pagado');
+    p.set('metodo_pago', 'Mercado Pago');
+    p.set('notas', 'pago MP ' + pay.id + ' · ' + Utilities.formatDate(new Date(), 'America/Mexico_City', 'yyyy-MM-dd HH:mm'));
+    log(p.data.correo, 'pagado', p.data.folio + ' MP ' + pay.id);
+  }
+  return true;
+}
+// Busca en Mercado Pago pagos de ese folio.
+function mpSync(p) {
+  var r = mpFetch('get', '/v1/payments/search?sort=date_created&criteria=desc&external_reference=' + encodeURIComponent(p.data.folio));
+  var list = (r && r.results) || [];
+  for (var i = 0; i < list.length; i++) if (mpApply(p, list[i])) return true;
+  return false;
+}
+// Aviso automático: Mercado Pago solo manda el número de pago; lo consultamos con tu llave
+// para confirmar que es real (nadie puede marcar un pedido como pagado con un aviso falso).
+function mpWebhook(params, body) {
+  var id = (body && body.data && body.data.id) || params['data.id'] || params.id;
+  var type = (body && (body.type || body.topic)) || params.type || params.topic;
+  if (!id || type !== 'payment' || !mpToken()) return { ok: true };
+  var pay = mpFetch('get', '/v1/payments/' + encodeURIComponent(id));
+  if (pay && pay.external_reference) {
+    var p = findOrder(String(pay.external_reference));
+    if (p && p.data.estado === 'pendiente de pago') mpApply(p, pay);
+  }
+  return { ok: true };
+}
+function findOrder(folio) {
+  if (!folio) return null;
+  var sh = sheet('pedidos'), v = sh.getDataRange().getValues(), head = v[0], fi = head.indexOf('folio');
+  for (var i = v.length - 1; i >= 1; i--) {
+    if (String(v[i][fi]) === folio) {
+      var data = {}, row = i + 1;
+      head.forEach(function (h, j) { data[h] = v[i][j]; });
+      return { data: data, set: function (k, val) { sh.getRange(row, head.indexOf(k) + 1).setValue(val); data[k] = val; } };
+    }
+  }
+  return null;
+}
+// Para probar desde el editor: elige "probarMercadoPago" y pulsa Ejecutar.
+function probarMercadoPago() {
+  var msg;
+  if (!mpToken()) msg = 'Falta la propiedad MP_ACCESS_TOKEN (ver GUIA.md, paso 8).';
+  else {
+    var me = mpFetch('get', '/users/me');
+    msg = me ? 'Mercado Pago conectado: cuenta ' + (me.nickname || me.id) : 'La llave no funcionó. Revisa que copiaste el Access Token completo.';
+  }
+  Logger.log(msg);   // se ve en "Registro de ejecución"
+  return msg;
+}

@@ -6,13 +6,19 @@
 <meta name="description" content="NUMAX: inteligencia para tu suerte. Estadística transparente del Melate.">
 <meta name="theme-color" content="#111827">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NUMAX">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <!-- =====================================================================
      PASO 6 DE LA GUÍA: pega entre las comillas la dirección de tu
      Apps Script (termina en /exec). Si la dejas vacía, la app funciona
      solo como prototipo y no guarda nada en tu hoja de Google.
      ===================================================================== -->
-<script>window.NUMAX_API_URL = "";</script>
+<script>window.NUMAX_API_URL = "https://script.google.com/macros/s/AKfycbwFPhpYolPZReXtuNX2iB_6s_XoppYeOC1piRiJ1nvRKyavRU1JpuBadKUUg5OAE2WE/exec";</script>
 <title>NUMAX Melate</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
@@ -316,6 +322,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="c-news"> Recibir el resumen semanal de NUMAX</label>
     <h3>Mis jugadas</h3>
     <p class="small muted" id="c-note">Cada compra simulada se guarda aquí. Pulsa "Simular sorteo" para ver cómo se calcularían tus aciertos cuando salga el resultado.</p>
+    <div id="c-pay" hidden></div>
     <div class="plays" id="c-plays"></div>
     <h3>Privacidad</h3>
     <p class="small"><a href="#privacidad">Leer el aviso de privacidad</a></p>
@@ -327,6 +334,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <p><b>Responsable.</b> JVSys, responsable de NUMAX, trata tus datos personales conforme a la ley mexicana de protección de datos personales en posesión de particulares.</p>
     <p><b>Datos que pedimos.</b> Nombre, correo, fecha de nacimiento (para confirmar que eres mayor de edad), las combinaciones que generas o guardas, tu límite de gasto y la fecha y hora en que entras.</p>
     <p><b>Para qué los usamos.</b> Para darte acceso, guardar tus jugadas y aciertos, aplicar tu límite de gasto y mejorar la app. Solo si lo aceptas, para enviarte el resumen semanal y ofertas de NUMAX.</p>
+    <p><b>Pagos.</b> Los pagos los procesa Mercado Pago. NUMAX no recibe ni guarda los datos de tu tarjeta; solo guarda el folio, el monto y si el pago se aprobó.</p>
     <p><b>Lo que no hacemos.</b> No vendemos tus datos. No te enviaremos mensajes que prometan premios ni que te inviten a gastar más de tu límite.</p>
     <p><b>Tus derechos.</b> Puedes pedir acceso, corrección, cancelación u oposición al uso de tus datos (derechos ARCO) y retirar tu consentimiento escribiendo al correo de privacidad de JVSys.</p>
     <p class="small muted">Borrador para revisión de un abogado antes de publicar.</p>
@@ -334,6 +342,38 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
 
   <footer>NUMAX es un prototipo conceptual de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. La compra es simulada: no se cobra dinero ni se emiten boletos. Nombre y marca pendientes de verificación legal.</footer>
 </main></div>
+
+<!-- Aviso para instalar NUMAX en el celular -->
+<div id="install" hidden role="dialog" aria-label="Instalar NUMAX" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;max-width:520px;margin:0 auto;background:#111827;color:#F3F4F6;border:1.5px solid #C49A45;border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.35);display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center">
+  <img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px">
+  <div style="font-size:.88rem;line-height:1.35"><b style="color:#E8CB8A">Ten NUMAX en tu celular</b><br><span id="install-text">Agrega el ícono a tu pantalla de inicio y ábrela como una app.</span></div>
+  <div style="display:grid;gap:6px;justify-items:end">
+    <button class="btn btn-gold" id="install-go" style="padding:8px 12px" hidden>Instalar</button>
+    <button id="install-x" aria-label="Cerrar" style="font:inherit;font-size:.8rem;background:transparent;border:0;color:#A3AEC2;cursor:pointer;padding:2px 4px">Ahora no</button>
+  </div>
+</div>
+<script>
+/* Ícono en el celular: Android/Chrome usan el botón Instalar; iPhone necesita Compartir → Agregar a inicio. */
+(function(){
+  if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
+  var box=document.getElementById('install'), go=document.getElementById('install-go'), txt=document.getElementById('install-text'), prompt=null;
+  var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  var later=+(localStorage.getItem('numax.installLater')||0);
+  if(standalone||Date.now()-later<7*864e5) return;
+  var ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), mobile=ios||/Android|Mobi/.test(ua);
+  function open(){setTimeout(function(){box.hidden=false;},2500);}
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();prompt=e;go.hidden=false;
+    txt.textContent='Instálala con un toque: queda el ícono de NUMAX en tu pantalla de inicio.'; open();});
+  go.addEventListener('click',function(){if(!prompt)return;prompt.prompt();prompt.userChoice.then(function(){box.hidden=true;prompt=null;});});
+  document.getElementById('install-x').addEventListener('click',function(){box.hidden=true;localStorage.setItem('numax.installLater',Date.now());});
+  window.addEventListener('appinstalled',function(){box.hidden=true;});
+  if(ios){var safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
+    txt.innerHTML=safari?'Toca <b>Compartir</b> <span aria-hidden="true">(el cuadro con flecha ⬆)</span> y luego <b>Agregar a inicio</b>.':'Abre esta página en <b>Safari</b>, toca <b>Compartir</b> ⬆ y luego <b>Agregar a inicio</b>.';
+    open();}
+  else if(mobile){ /* Android sin aviso automático todavía: instrucciones del menú */
+    setTimeout(function(){if(!prompt){txt.innerHTML='Toca el menú <b>⋮</b> del navegador y elige <b>Agregar a pantalla principal</b> o <b>Instalar app</b>.';box.hidden=false;}},6000);}
+})();
+</script>
 
 <script>
 (function(){
@@ -513,7 +553,9 @@ async function go(){
       const res=await api('order',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
       $('g-out').innerHTML='';
-      box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
+      if(res.pay_url){box.className='okbox';box.innerHTML='<b>Pedido '+res.folio+' por $'+fmt(res.total)+'.</b> Te estamos llevando a Mercado Pago para pagar. Si no se abre, <a href="'+res.pay_url+'">pulsa aquí</a>. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se apruebe el pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
+        store.set('lastFolio',res.folio); setTimeout(()=>{location.href=res.pay_url;},1200); return;}
+      box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. '+(res.aviso||'Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.')+'<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
     } else {
       spent.v+=cost;store.set('spent',spent);renderLimit();combos=list;showCombos(list,m);
       const ref='NUMAX-'+Date.now().toString(36).toUpperCase();savePlay(ref,['Paquete de 5'],cost);
@@ -573,7 +615,7 @@ async function hash(t){try{const b=await crypto.subtle.digest('SHA-256',new Text
 const users=()=>store.get('users',{}), saveUsers=u=>store.set('users',u);
 function age(iso){const b=new Date(iso+'T12:00:00'),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a;}
 function logEvent(type){const u=users();if(!user||!u[user])return;(u[user].events=u[user].events||[]).push({t:Date.now(),type});u[user].last=Date.now();if(type==='login')u[user].logins=(u[user].logins||0)+1;saveUsers(u);}
-function signIn(mail){user=mail;store.set('session',mail);logEvent('login');gate();}
+function signIn(mail){user=mail;store.set("session",mail);logEvent("login");gate();payReturn();}
 function gate(){
   const u=users(), on=!!(user&&u[user]);
   $('auth').hidden=on; $('appnav').hidden=!on; $('appmain').hidden=!on; $('who').hidden=!on;
@@ -611,12 +653,31 @@ $('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-new
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
 function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
   u[user].plays.unshift({ref,t:Date.now(),c:next,games,cost,combos:combos.map(c=>c.n),result:null});saveUsers(u);renderAccount();}
+async function payNow(folio,btn){btn.disabled=true;btn.textContent='Abriendo Mercado Pago…';
+  const res=await api('payLink',{folio});
+  if(res.ok&&res.pay_url){store.set('lastFolio',folio);location.href=res.pay_url;return;}
+  btn.disabled=false;btn.textContent='Pagar ahora con Mercado Pago';
+  if(res.ok&&res.estado==='pagado'){renderServerOrders();return;}
+  $('c-pay').hidden=false;$('c-pay').className='badbox';$('c-pay').textContent=res.error||'No pudimos abrir Mercado Pago.';}
+$('c-plays').addEventListener('click',e=>{const b=e.target.closest('.pay-now');if(b)payNow(b.dataset.folio,b);});
+// Al regresar de Mercado Pago llega ?folio=...&pago=ok|pendiente|error
+async function payReturn(){
+  const q=new URLSearchParams(location.search), folio=q.get('folio')||q.get('external_reference'), pago=q.get('pago');
+  if(!folio||!pago||!online()||!user)return;
+  history.replaceState(null,'',location.pathname+'#cuenta'); show();
+  const box=$('c-pay'); box.hidden=false; box.className='note'; box.textContent='Revisando tu pago con Mercado Pago…';
+  const res=await api('checkPay',{folio});
+  if(res.ok&&res.estado==='pagado'){box.className='okbox';box.innerHTML='<b>¡Pago aprobado!</b> Tus 5 combinaciones del pedido <span class="num">'+folio+'</span> ya están abajo. '+NOT_TICKET;}
+  else if(pago==='error'){box.className='badbox';box.innerHTML='<b>El pago no se completó.</b> No se te cobró. Puedes intentarlo otra vez con el botón "Pagar ahora" de tu pedido.';}
+  else{box.className='note';box.innerHTML='<b>Tu pago está en proceso.</b> Si pagaste en efectivo (OXXO u otra tienda) puede tardar unas horas. Tus combinaciones aparecerán aquí cuando Mercado Pago lo apruebe.';}
+  renderServerOrders();
+}
 async function renderServerOrders(){
   $('c-plays').innerHTML='<p class="small muted">Cargando tus pedidos…</p>';
   const res=await api('myOrders',{}); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
   $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
-    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>')+
+    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>'+(p.estado==='pendiente de pago'?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con Mercado Pago</button>':''))+
     String(p.combinaciones||'').split(' | ').filter(Boolean).map(c=>'<span class="balls">'+c.split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span>').join('')+'</div>').join(''):'<p class="small muted">Todavía no tienes pedidos. Ve al Generador para hacer el primero.</p>';
 }
 function renderAccount(){
@@ -646,10 +707,11 @@ function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();rende
 if(online()){
   $('a-demo').hidden=true;
   $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Nunca guardamos tu contraseña, solo una huella cifrada.';
-  $('b-note').innerHTML='Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  $('b-note').innerHTML='El pago se hace en Mercado Pago (tarjeta, OXXO o saldo). Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  document.querySelector('footer').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar. Pagos procesados por Mercado Pago.';
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
-renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate();
+renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate(); payReturn();
 // En el sitio, si existe melate.csv junto a esta página, se usa automáticamente.
 fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'));
 })();
