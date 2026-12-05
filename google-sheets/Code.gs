@@ -1,6 +1,6 @@
 /**
  * NUMAX · Registro de usuarios y pedidos en Google Sheets (sin costo)
- * JVSys · versión 1.1.0 · diciembre 2026
+ * JVSys · versión 1.2.0 · diciembre 2026
  *
  * Cómo funciona:
  *   - La app NUMAX (numax.jvsys.com.mx) manda los datos a este programa.
@@ -12,6 +12,9 @@
  *     guarda en Propiedades del script con el nombre MP_ACCESS_TOKEN, nunca aquí
  *     ni en index.html. Sin esa llave, los pedidos quedan "pendiente de pago" y
  *     tú los marcas a mano como antes.
+ *   - Acceso ilimitado (sin cobro) para los correos que pongas en Propiedades
+ *     del script con el nombre ILIMITADOS, separados por comas. Así los correos
+ *     no quedan escritos en el código público.
  *
  * Instalación: ver GUIA.md. Primero ejecuta la función setup() una vez.
  * Para pasar a Supabase después: exporta cada hoja a CSV; las columnas ya
@@ -26,6 +29,12 @@ var SESSION_DAYS = 30;
 var HASH_ROUNDS = 300;
 var SITE_URL = 'https://numax.jvsys.com.mx/';   // a donde regresa el cliente después de pagar
 var MP_API = 'https://api.mercadopago.com';
+
+// Correos con uso ilimitado: se leen de Propiedades del script (ILIMITADOS), sin importar mayúsculas.
+function isUnlimited(correo) {
+  var list = String(PropertiesService.getScriptProperties().getProperty('ILIMITADOS') || '').toLowerCase().split(/[\s,;]+/);
+  return !!correo && list.indexOf(String(correo).trim().toLowerCase()) >= 0;
+}
 
 var SHEETS = {
   usuarios: ['id', 'fecha_registro', 'nombre', 'correo', 'fecha_nacimiento', 'acepta_privacidad',
@@ -128,6 +137,16 @@ var ACTIONS = {
     var correo = checkToken(token); if (!correo) return fail('Tu sesión terminó. Vuelve a entrar.', 'session');
     var u = findUser(correo); if (!u) return fail('No encontré tu cuenta.', 'session');
     var used = Number(u.data.gratis_usadas) || 0, left = Math.max(0, FREE - used);
+    if (isUnlimited(correo)) {
+      var vip = validCombos(d.combinaciones, 1, PACK);
+      if (typeof vip === 'string') return fail(vip);
+      var vfolio = newFolio('ILI');
+      append('pedidos', { folio: vfolio, fecha: new Date(), correo: correo, nombre: u.data.nombre, producto: 'Ilimitado (' + vip.length + ')',
+        metodo: clean(d.metodo, 20), combinaciones: fmtCombos(vip), num_combinaciones: vip.length, total_mxn: 0,
+        estado: 'entregado', metodo_pago: 'ilimitado', notas: '' });
+      log(correo, 'ilimitado', vfolio);
+      return { ok: true, folio: vfolio, gratis_restantes: PACK, ilimitado: true };
+    }
     var combos = validCombos(d.combinaciones, 1, left);
     if (typeof combos === 'string') return fail(left ? combos : 'Ya usaste tus ' + FREE + ' combinaciones gratis.');
     u.set('gratis_usadas', used + combos.length);
@@ -190,7 +209,8 @@ var ACTIONS = {
         .reverse().slice(0, 3).forEach(function (r) { var p = findOrder(r.folio); if (p) mpSync(p); });
     }
     var rows = readAll('pedidos').filter(function (r) { return r.correo === correo; }).reverse().slice(0, 50);
-    return { ok: true, pedidos: rows.map(function (r) {
+    var me = findUser(correo);
+    return { ok: true, user: me ? publicUser(me.data) : undefined, pedidos: rows.map(function (r) {
       var visible = r.estado === 'pagado' || r.estado === 'entregado';
       return { folio: r.folio, fecha: r.fecha, producto: r.producto, total: r.total_mxn, estado: r.estado,
                combinaciones: visible ? r.combinaciones : '' };
@@ -262,8 +282,9 @@ function validCombos(list, min, max) {
 function fmtCombos(list) { return list.map(function (c) { return c.map(function (n) { return ('0' + n).slice(-2); }).join('-'); }).join(' | '); }
 function newFolio(p) { return p + '-' + Utilities.formatDate(new Date(), 'America/Mexico_City', 'yyMMdd') + '-' + Utilities.getUuid().slice(0, 6).toUpperCase(); }
 function publicUser(d) {
-  return { nombre: d.nombre, correo: d.correo, acepta_mensajes: d.acepta_mensajes === 'sí',
-           gratis_restantes: Math.max(0, FREE - (Number(d.gratis_usadas) || 0)),
+  var ili = isUnlimited(d.correo);
+  return { nombre: d.nombre, correo: d.correo, acepta_mensajes: d.acepta_mensajes === 'sí', ilimitado: ili,
+           gratis_restantes: ili ? PACK : Math.max(0, FREE - (Number(d.gratis_usadas) || 0)),
            limite_mensual: Number(d.limite_mensual) || 0, ingresos: Number(d.ingresos) || 0 };
 }
 function spentThisMonth(correo) {
