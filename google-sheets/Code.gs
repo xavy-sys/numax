@@ -53,6 +53,7 @@ function setup() {
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
   var def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+  Logger.log('Listo: pestañas preparadas.');
   return 'Listo';
 }
 
@@ -352,7 +353,12 @@ function findOrder(folio) {
 }
 // Para probar desde el editor: elige "probarMercadoPago" y pulsa Ejecutar.
 function probarMercadoPago() {
-  if (!mpToken()) return 'Falta la propiedad MP_ACCESS_TOKEN (ver GUIA.md, paso 8).';
-  var me = mpFetch('get', '/users/me');
-  return me ? 'Mercado Pago conectado: cuenta ' + (me.nickname || me.id) : 'La llave no funcionó. Revisa que copiaste el Access Token completo.';
+  var msg;
+  if (!mpToken()) msg = 'Falta la propiedad MP_ACCESS_TOKEN (ver GUIA.md, paso 8).';
+  else {
+    var me = mpFetch('get', '/users/me');
+    msg = me ? 'Mercado Pago conectado: cuenta ' + (me.nickname || me.id) : 'La llave no funcionó. Revisa que copiaste el Access Token completo.';
+  }
+  Logger.log(msg);   // se ve en "Registro de ejecución"
+  return msg;
 }
