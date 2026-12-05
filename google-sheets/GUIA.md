@@ -152,6 +152,18 @@ Si cancelas un pedido, escribe **cancelado** en estado. Para el límite de gasto
 
 Las devoluciones se hacen desde tu cuenta de Mercado Pago (Actividad → el pago → Devolver dinero); después escribe **cancelado** en el pedido.
 
+## Dar acceso ilimitado a alguien
+
+Las cuentas con acceso ilimitado generan combinaciones sin límite y sin pagar.
+
+1. En Apps Script, menú de la izquierda: **⚙ Configuración del proyecto**.
+2. Baja a **Propiedades del script** → **Editar propiedades del script** → **Agregar propiedad**.
+3. Propiedad: `ILIMITADOS`
+4. Valor: los correos separados por comas, por ejemplo `correo1@gmail.com, correo2@gmail.com` (no importan mayúsculas).
+5. **Guardar propiedades del script**. No hace falta publicar versión nueva para cambiar la lista.
+
+La persona debe pulsar **Salir** y volver a **Entrar** (o abrir **Mi cuenta**) para que la app lo note. Sus combinaciones quedan en **pedidos** con folio `ILI-` y total 0.
+
 ## Si cambias el programa después
 
 Cada cambio en Code.gs necesita: **Implementar → Gestionar implementaciones → lápiz → Versión: Nueva versión → Implementar**. La URL no cambia.

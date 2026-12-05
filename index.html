@@ -51,7 +51,16 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 .brand svg{width:52px;height:52px;flex:none}
 .word{font-family:var(--f-display);font-weight:800;font-size:2rem;letter-spacing:.06em;color:#D4AE5E;line-height:1}
 .slogan{font-family:var(--f-display);font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#E5E7EB;margin-top:4px}
-.game-chip{margin-left:auto;font-size:.78rem;border:1px solid rgba(212,174,94,.55);color:#E8CB8A;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.melate-band{margin-top:14px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#C49A45 0%,#E2C07A 55%,#C49A45 100%);color:#111827;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.mb-head{display:flex;flex-direction:column;line-height:1}
+.mb-kicker{font-family:var(--f-display);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#3A2A08}
+.mb-title{font-family:var(--f-display);font-weight:900;font-size:2.6rem;letter-spacing:.08em;color:#111827;margin-top:4px}
+.mb-balls{display:flex;gap:6px}
+.mb-balls span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#111827;color:#E8CB8A;font-family:var(--f-num);font-weight:700;font-size:1rem;box-shadow:inset 0 -3px 0 rgba(255,255,255,.08)}
+.mb-balls span:nth-child(2){font-family:var(--f-display);font-size:.75rem;font-weight:600}
+.mb-info{grid-column:1/-1;margin:2px 0 0;font-size:.9rem;color:#1F2937}
+.mb-info b{color:#111827}
+@media (max-width:380px){.mb-title{font-size:2.1rem}.mb-balls span{width:34px;height:34px;font-size:.9rem}}
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
@@ -159,14 +168,24 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
   <div class="wrap brand">
     <svg role="img" aria-label="Logotipo NUMAX"><use href="#numax-mark"/></svg>
     <div><div class="word">NUMAX</div><div class="slogan">Inteligencia para tu suerte</div></div>
-    <span class="game-chip">Melate · 6 de 56</span>
     <span class="who" id="who" hidden><span id="who-name"></span><button id="logout">Salir</button></span>
+  </div>
+  <div class="wrap">
+    <div class="melate-band" aria-label="Sorteo Melate">
+      <div class="mb-head">
+        <span class="mb-kicker">Combinaciones para</span>
+        <span class="mb-title">MELATE</span>
+      </div>
+      <div class="mb-balls" aria-hidden="true"><span>6</span><span>de</span><span>56</span></div>
+      <p class="mb-info">Elige 6 números del 1 al 56. Próximo sorteo: <b id="next-draw">miércoles 9:00 PM</b></p>
+    </div>
   </div>
 </header>
 
 <section class="wrap auth" id="auth" hidden>
   <div class="card">
     <h1>Bienvenido a NUMAX</h1>
+    <p style="margin:0 0 6px;font-weight:600">Tus combinaciones para jugar el <b style="color:var(--gold-ink)">Melate</b>.</p>
     <p class="muted small" style="margin:0">Crea tu cuenta para guardar tus combinaciones, ver tus aciertos y fijar tu límite de gasto. Solo mayores de 18 años.</p>
     <div class="seg" role="group" aria-label="Acceso"><button id="a-tab-reg" aria-pressed="true">Crear cuenta</button><button id="a-tab-log" aria-pressed="false">Entrar</button></div>
     <form id="f-reg" novalidate>
@@ -522,10 +541,18 @@ function genOne(method,i){
 }
 const methodWhy={smart:'Al azar, filtrada para evitar patrones que juega mucha gente.',random:'Al azar, sin filtros. Es la referencia de comparación.',hot:'Sesgada hacia los números que más salieron en los últimos 300 sorteos.',cold:'Sesgada hacia los números que menos salieron en los últimos 300 sorteos.',birth:'Incluye números de tu fecha y el resto al azar entre 32 y 56.'};
 let combos=[];
+/* ---------- Próximo sorteo Melate (mié, vie y dom 9:00 PM, hora del centro de México) ---------- */
+(function(){const el=document.getElementById('next-draw');if(!el)return;
+  const mx=new Date(Date.now()-6*3600e3), D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  for(let i=0;i<8;i++){const d=new Date(mx.getTime()+i*864e5), w=d.getUTCDay();
+    if([0,3,5].includes(w)&&(i>0||mx.getUTCHours()<21)){el.textContent=(i===0?'hoy':i===1?'mañana':D[w])+' '+d.getUTCDate()+' a las 9:00 PM';return;}}})();
 /* ---------- Plan: 3 gratis, luego paquetes de 5 ---------- */
 const FREE=3, PACK=5, PACK_PRICE=29; // SUPUESTO: precio del paquete. Cámbialo aquí y en Code.gs (PACK_PRICE).
-function freeLeft(){const u=typeof users==='function'&&user?users()[user]:null;if(!u)return 0;return u.server?(u.freeLeft==null?FREE:u.freeLeft):Math.max(0,FREE-(u.freeUsed||0));}
+function curUser(){return typeof users==='function'&&user?users()[user]:null;}
+function unlimited(){const u=curUser();return !!(u&&u.unlimited);}
+function freeLeft(){const u=curUser();if(!u)return 0;if(u.unlimited)return PACK;return u.server?(u.freeLeft==null?FREE:u.freeLeft):Math.max(0,FREE-(u.freeUsed||0));}
 function renderPlan(){const f=freeLeft(), b=$('g-go');
+  if(unlimited()){b.textContent='Generar 5 combinaciones';b.className='btn btn-gold';$('plan-text').innerHTML='<b>Tu cuenta tiene acceso ilimitado.</b> Genera las combinaciones que quieras, sin costo.';return;}
   b.textContent=f>0?'Generar '+f+' combinaciones gratis':'Comprar paquete de 5 combinaciones · $'+PACK_PRICE;
   b.className='btn '+(f>0?'btn-gold':'btn-navy');
   $('plan-text').innerHTML=f>0?'Tienes <b>'+f+' combinaciones gratis</b>. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.':'Ya usaste tus combinaciones gratis. Cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.';}
@@ -541,10 +568,10 @@ async function go(){
     const list=Array.from({length:f},(_,i)=>genOne(m,i)); let ref;
     if(online()){btn.disabled=true;const res=await api('free',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.hidden=false;box.className='badbox';box.innerHTML='<b>No pudimos entregarte tus combinaciones.</b> '+res.error;return;}
-      const u=users();u[user].freeLeft=res.gratis_restantes;saveUsers(u);ref=res.folio;}
+      const u=users();u[user].freeLeft=res.gratis_restantes;u[user].unlimited=!!res.ilimitado;saveUsers(u);ref=res.folio;}
     else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+list.length;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
     combos=list; showCombos(list,m);
-    box.hidden=false;box.className='okbox';box.innerHTML='<b>Tus '+list.length+' combinaciones gratis.</b> Quedaron guardadas en Mi cuenta con el folio <span class="num">'+ref+'</span>. '+NOT_TICKET;
+    box.hidden=false;box.className='okbox';box.innerHTML='<b>Tus '+list.length+' combinaciones'+(unlimited()?'':' gratis')+'.</b> Quedaron guardadas en Mi cuenta con el folio <span class="num">'+ref+'</span>. '+NOT_TICKET;
   } else {
     const lim=+$('r-lim').value||0, cost=PACK_PRICE;
     if(!online()&&lim&&spent.v+cost>lim){box.hidden=false;box.className='badbox';box.innerHTML='<b>Esta compra pasa tu límite mensual.</b> Llevas $'+fmt(spent.v)+' de $'+fmt(lim)+'. Puedes cambiar el límite en Juego responsable.';return;}
@@ -640,7 +667,7 @@ $('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-
   }
   const u=users(); if(u[mail]) return er.textContent='Ya existe una cuenta con ese correo. Usa "Entrar".';
   u[mail]={name,birth,pass:await hash(pass),news:$('r-news').checked,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);er.textContent='';signIn(mail);});
-function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes});saveUsers(u);
+function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes,unlimited:!!su.ilimitado});saveUsers(u);
   if(su.limite_mensual!==undefined){$('r-lim').value=su.limite_mensual;store.set('limit',su.limite_mensual);}}
 $('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('l-mail').value.trim().toLowerCase(),u=users();
   if(online()){$('l-err').textContent='Entrando…';const res=await api('login',{correo:mail,password:$('l-pass').value});
@@ -675,6 +702,7 @@ async function payReturn(){
 async function renderServerOrders(){
   $('c-plays').innerHTML='<p class="small muted">Cargando tus pedidos…</p>';
   const res=await api('myOrders',{}); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
+  if(res.user){cacheServerUser(res.user);renderPlan();}
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
   $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
     (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>'+(p.estado==='pendiente de pago'?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con Mercado Pago</button>':''))+
