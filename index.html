@@ -6,6 +6,12 @@
 <meta name="description" content="NUMAX: inteligencia para tu suerte. Estadística transparente del Melate.">
 <meta name="theme-color" content="#111827">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NUMAX">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <!-- =====================================================================
      PASO 6 DE LA GUÍA: pega entre las comillas la dirección de tu
@@ -336,6 +342,38 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
 
   <footer>NUMAX es un prototipo conceptual de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. La compra es simulada: no se cobra dinero ni se emiten boletos. Nombre y marca pendientes de verificación legal.</footer>
 </main></div>
+
+<!-- Aviso para instalar NUMAX en el celular -->
+<div id="install" hidden role="dialog" aria-label="Instalar NUMAX" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;max-width:520px;margin:0 auto;background:#111827;color:#F3F4F6;border:1.5px solid #C49A45;border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.35);display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center">
+  <img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px">
+  <div style="font-size:.88rem;line-height:1.35"><b style="color:#E8CB8A">Ten NUMAX en tu celular</b><br><span id="install-text">Agrega el ícono a tu pantalla de inicio y ábrela como una app.</span></div>
+  <div style="display:grid;gap:6px;justify-items:end">
+    <button class="btn btn-gold" id="install-go" style="padding:8px 12px" hidden>Instalar</button>
+    <button id="install-x" aria-label="Cerrar" style="font:inherit;font-size:.8rem;background:transparent;border:0;color:#A3AEC2;cursor:pointer;padding:2px 4px">Ahora no</button>
+  </div>
+</div>
+<script>
+/* Ícono en el celular: Android/Chrome usan el botón Instalar; iPhone necesita Compartir → Agregar a inicio. */
+(function(){
+  if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
+  var box=document.getElementById('install'), go=document.getElementById('install-go'), txt=document.getElementById('install-text'), prompt=null;
+  var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  var later=+(localStorage.getItem('numax.installLater')||0);
+  if(standalone||Date.now()-later<7*864e5) return;
+  var ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), mobile=ios||/Android|Mobi/.test(ua);
+  function open(){setTimeout(function(){box.hidden=false;},2500);}
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();prompt=e;go.hidden=false;
+    txt.textContent='Instálala con un toque: queda el ícono de NUMAX en tu pantalla de inicio.'; open();});
+  go.addEventListener('click',function(){if(!prompt)return;prompt.prompt();prompt.userChoice.then(function(){box.hidden=true;prompt=null;});});
+  document.getElementById('install-x').addEventListener('click',function(){box.hidden=true;localStorage.setItem('numax.installLater',Date.now());});
+  window.addEventListener('appinstalled',function(){box.hidden=true;});
+  if(ios){var safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
+    txt.innerHTML=safari?'Toca <b>Compartir</b> <span aria-hidden="true">(el cuadro con flecha ⬆)</span> y luego <b>Agregar a inicio</b>.':'Abre esta página en <b>Safari</b>, toca <b>Compartir</b> ⬆ y luego <b>Agregar a inicio</b>.';
+    open();}
+  else if(mobile){ /* Android sin aviso automático todavía: instrucciones del menú */
+    setTimeout(function(){if(!prompt){txt.innerHTML='Toca el menú <b>⋮</b> del navegador y elige <b>Agregar a pantalla principal</b> o <b>Instalar app</b>.';box.hidden=false;}},6000);}
+})();
+</script>
 
 <script>
 (function(){
