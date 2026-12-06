@@ -155,6 +155,13 @@ input[type=number]{width:8em}
 .play{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
 a{color:var(--gold-ink)}
 footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
+.legal-strip{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.8rem;font-weight:600;color:var(--ink);background:var(--warn-bg);border-left:4px solid var(--gold);border-radius:8px;padding:8px 12px;margin:0 0 8px}
+.legal-strip a{color:var(--gold-ink);font-weight:700}
+.legal-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#111827;border:1px solid #C49A45;border-radius:12px;padding:14px 16px;margin:0 0 14px}
+.legal-head svg{width:48px;height:48px;flex:none}
+.legal-head .lh-t{font-family:var(--f-display);font-weight:800;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:#E8CB8A;margin-left:auto;text-align:right}
+.legal-text p{margin:0 0 10px}
+.legal-text h3{margin:16px 0 6px}
 @media (prefers-reduced-motion:no-preference){.sug,.ball{animation:fade .3s ease-out both}@keyframes fade{from{opacity:.2;transform:translateY(3px)}to{opacity:1;transform:none}}}
 </style>
 </head>
@@ -223,6 +230,8 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <p class="small muted" style="margin:0" id="a-note">Prototipo: las cuentas se guardan solo en este navegador. En la versión real se usará un servicio de autenticación seguro.</p>
   </div>
   <div class="card view-priv" id="priv-box" hidden></div>
+  <p class="legal-strip"><span>+18</span><span>Juega con responsabilidad</span><span>NUMAX no garantiza premios</span><span>Servicio independiente, no afiliado a Lotería Nacional</span><a href="#legal" id="legal-link">Leer aviso legal</a></p>
+  <div class="card" id="legal-box" hidden></div>
 </section>
 
 <nav aria-label="Módulos" id="appnav"><div class="wrap tabs" id="tabs">
@@ -233,6 +242,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
   <a class="tab" href="#evaluacion" data-v="evaluacion">Evaluación</a>
   <a class="tab" href="#responsable" data-v="responsable">Juego responsable</a>
   <a class="tab" href="#premios" data-v="premios">Premios</a>
+  <a class="tab" href="#legal" data-v="legal">Aviso legal</a>
   <a class="tab" href="#cuenta" data-v="cuenta">Mi cuenta</a>
 </div></nav>
 
@@ -388,6 +398,30 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <p class="small"><a href="#privacidad">Leer el aviso de privacidad</a></p>
   </section>
 
+  <!-- AVISO LEGAL OFICIAL (mismo texto que se usa en TikTok, Instagram y Facebook) -->
+  <section class="card view" data-view="legal" hidden id="legal">
+    <div class="legal-head">
+      <svg role="img" aria-label="Logotipo NUMAX"><use href="#numax-mark"/></svg>
+      <div><div class="word">NUMAX</div><div class="slogan">Inteligencia para tu suerte</div></div>
+      <div class="lh-t">Aviso legal oficial</div>
+    </div>
+    <div class="legal-text">
+      <p class="honest"><b>Solo mayores de 18 años. Juega con responsabilidad. NUMAX no garantiza premios. Servicio independiente, no afiliado a Lotería Nacional.</b></p>
+      <h3>La probabilidad real</h3>
+      <p>En el Melate todas las combinaciones tienen la misma posibilidad: <b class="num">1 en 32,468,436</b>. Nadie puede cambiar eso: ni NUMAX, ni ningún otro método, sistema o persona.</p>
+      <p>Lo que sí puedes evitar es jugar lo mismo que miles de personas (fechas de cumpleaños, 1-2-3-4-5-6, figuras en el boleto) y tener que repartir el premio si ganas.</p>
+      <h3>El método NUMAX</h3>
+      <p>1. <b>Estadística:</b> analiza el historial de sorteos, a la vista.<br>2. <b>Tendencia:</b> da más peso a lo reciente.<br>3. <b>Numerología:</b> tu toque personal, por gusto.<br>4. <b>Filtro anti-populares:</b> evita lo que juega todo el mundo.</p>
+      <p>Ninguno de estos pasos aumenta la probabilidad de ganar. Son herramientas para elegir con criterio y evitar combinaciones populares.</p>
+      <h3>Lo que NUMAX es y lo que no es</h3>
+      <p>NUMAX es un servicio de JVSys que sugiere combinaciones. <b>No vende boletos</b> y no es un boleto oficial de Melate: para participar debes registrar tus números en un expendio o canal autorizado de Pronósticos para la Asistencia Pública. NUMAX no tiene relación, afiliación ni patrocinio de la Lotería Nacional ni de Pronósticos para la Asistencia Pública. Melate es una marca de su respectivo titular.</p>
+      <p>Tus primeras 3 solicitudes son gratis. Los paquetes de pago cubren el servicio de combinaciones sugeridas, no un premio ni un boleto.</p>
+      <h3>Juego responsable</h3>
+      <p>Juega solo con dinero que puedas perder y fija tu límite en la pestaña <a href="#responsable">Juego responsable</a>. Si sientes que el juego dejó de ser diversión, busca apoyo profesional.</p>
+      <p class="small muted">Este aviso es el mismo que acompaña nuestras publicaciones en TikTok, Instagram y Facebook. Consulta también el <a href="#privacidad">aviso de privacidad</a>.</p>
+    </div>
+  </section>
+
   <!-- PRIVACIDAD -->
   <section class="card view" data-view="privacidad" hidden id="privacy">
     <h1>Aviso de privacidad (borrador)</h1>
@@ -400,7 +434,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <p class="small muted">Borrador para revisión de un abogado antes de publicar.</p>
   </section>
 
-  <footer>NUMAX es un prototipo conceptual de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. La compra es simulada: no se cobra dinero ni se emiten boletos. Nombre y marca pendientes de verificación legal.</footer>
+  <footer><p class="legal-strip"><span>+18</span><span>Juega con responsabilidad</span><span>No garantiza premios</span><span>Independiente de Lotería Nacional</span><a href="#legal">Leer aviso legal</a></p><span id="foot-txt">NUMAX es un prototipo conceptual de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. La compra es simulada: no se cobra dinero ni se emiten boletos. Nombre y marca pendientes de verificación legal.</span></footer>
 </main></div>
 
 <!-- Aviso para instalar NUMAX en el celular -->
@@ -753,6 +787,7 @@ function gate(){
 }
 function authTab(reg){$('a-tab-reg').setAttribute('aria-pressed',reg);$('a-tab-log').setAttribute('aria-pressed',!reg);$('f-reg').hidden=!reg;$('f-log').hidden=reg;}
 $('a-tab-reg').addEventListener('click',()=>authTab(true)); $('a-tab-log').addEventListener('click',()=>authTab(false));
+$('legal-link').addEventListener('click',e=>{e.preventDefault();const b=$('legal-box');b.innerHTML=$('legal').innerHTML;b.hidden=!b.hidden;});
 $('priv-link').addEventListener('click',e=>{e.preventDefault();const b=$('priv-box');b.innerHTML=$('privacy').innerHTML;b.hidden=!b.hidden;});
 $('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-err');
   const name=$('r-name').value.trim(), mail=$('r-mail').value.trim().toLowerCase(), pass=$('r-pass').value, birth=$('r-birth').value;
@@ -841,7 +876,7 @@ async function renderPremios(){
 }
 
 /* ---------- Navegación ---------- */
-const views=['inicio','historial','explorador','generador','evaluacion','responsable','premios','cuenta','privacidad'];
+const views=['inicio','historial','explorador','generador','evaluacion','responsable','premios','cuenta','privacidad','legal'];
 function show(){const h=location.hash.slice(1),v=views.includes(h)?h:'inicio';
   document.querySelectorAll('.view').forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));}
@@ -853,7 +888,7 @@ if(online()){
   $('a-demo').hidden=true;
   $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Nunca guardamos tu contraseña, solo una huella cifrada.';
   $('b-note').innerHTML='El pago se hace en Mercado Pago (tarjeta, OXXO o saldo). Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
-  document.querySelector('footer').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar. Pagos procesados por Mercado Pago.';
+  $('foot-txt').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar. Pagos procesados por Mercado Pago.';
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
 renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate(); payReturn();
