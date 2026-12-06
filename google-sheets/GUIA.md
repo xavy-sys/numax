@@ -5,13 +5,15 @@ Tiempo aproximado: 20 minutos.
 
 ## Qué vas a tener al final
 
-Una hoja de Google con tres pestañas que se llenan solas:
+Una hoja de Google con estas pestañas:
 
 | Pestaña | Qué guarda |
 |---|---|
 | **usuarios** | Nombre, correo, fecha de nacimiento, si acepta mensajes, su límite de gasto, cuántas gratis usó, cuántas veces entró. La contraseña **no** se guarda, solo una huella cifrada (columnas ocultas). |
-| **pedidos** | Cada entrega: las 3 gratis y cada paquete de 5, con folio, combinaciones, total y estado. |
+| **pedidos** | Cada entrega: las 3 solicitudes gratis y cada paquete de 5, con folio, combinaciones, total y estado. |
 | **eventos** | Registros, ingresos, intentos fallidos y pedidos, con fecha. |
+| **sorteos** | Los resultados reales del Melate (los escribes tú o importas el histórico oficial). |
+| **gratificaciones** | Los participantes cuyas combinaciones de NUMAX acertaron 3 o más números. |
 
 Esta hoja es tu base interna de compradores para mandar ofertas y mensajes después.
 
@@ -163,6 +165,68 @@ Las cuentas con acceso ilimitado generan combinaciones sin límite y sin pagar.
 5. **Guardar propiedades del script**. No hace falta publicar versión nueva para cambiar la lista.
 
 La persona debe pulsar **Salir** y volver a **Entrar** (o abrir **Mi cuenta**) para que la app lo note. Sus combinaciones quedan en **pedidos** con folio `ILI-` y total 0.
+
+## Paso 9. Versión 1.3.0: 3 solicitudes gratis y Premios
+
+Esta versión cambia dos cosas:
+- Cada participante tiene **3 solicitudes gratis**; cada una le da **1 combinación**. Después compra paquetes de 5.
+- Apartado **Premios**: si una combinación que NUMAX entregó acierta 3 o más números en el sorteo real siguiente, el participante gana solicitudes gratis extra.
+
+### 9.1 Pegar el programa nuevo
+
+1. En Apps Script abre **Code.gs**, selecciona todo (Ctrl+A) y bórralo.
+2. Abre el archivo **Code.gs.txt** que te dejé, copia todo (Ctrl+A, Ctrl+C) y pégalo (Ctrl+V).
+3. Guarda (disquete).
+4. En la lista de funciones elige **setup** y pulsa **Ejecutar**. Crea dos pestañas nuevas: **sorteos** y **gratificaciones**. No borra nada de lo que ya tienes.
+5. Publica: **Implementar → Gestionar implementaciones → lápiz → Versión: Nueva versión → Implementar**. La URL no cambia.
+6. Abre tu URL `/exec`: debe decir `"version":"1.3.0"`.
+
+### 9.2 Escribir los resultados de cada sorteo
+
+En la pestaña **sorteos**, una fila por sorteo:
+
+| concurso | fecha | n1 | n2 | n3 | n4 | n5 | n6 | adicional |
+|---|---|---|---|---|---|---|---|---|
+| 4140 | 06/12/2026 | 3 | 11 | 19 | 27 | 40 | 52 | 8 |
+
+- La fecha va como **día/mes/año**.
+- Copia los números de la página oficial de la Lotería Nacional.
+
+**Atajo (recomendado): cargar todo el histórico oficial de una vez.**
+1. En la página de la Lotería Nacional, sección **Melate → Resultados / Históricos**, descarga el archivo CSV.
+2. En tu hoja, abre la pestaña **sorteos**.
+3. **Archivo → Importar → Subir** y elige el CSV.
+4. En "Ubicación de importación" elige **Reemplazar la hoja actual**.
+5. **Quita la palomita** de "Convertir texto en números, fechas y fórmulas" (así las fechas no se confunden).
+6. Pulsa **Importar datos**.
+
+El programa entiende las columnas del archivo oficial (CONCURSO, R1 a R6, R7, FECHA). Con 50 sorteos o más, la app usa estos resultados reales para la estadística, en lugar de los datos de ejemplo. Después solo agregas una fila por cada sorteo nuevo (miércoles, viernes y domingo).
+
+### 9.3 Revisar ganadores
+
+1. Vuelve a abrir la hoja (o recárgala). Arriba aparece un menú nuevo: **NUMAX**.
+2. Después de escribir un sorteo nuevo pulsa **NUMAX → Revisar ganadores**.
+3. La primera vez Google pide permiso: acéptalo igual que en el paso 3.
+4. Los ganadores aparecen en la pestaña **gratificaciones**.
+
+Para que se revise sola cada noche: en Apps Script elige la función **activarRevisionDiaria** y pulsa **Ejecutar** una sola vez. Revisará todos los días a las 11 PM.
+
+### 9.4 Cómo se verifica un ganador
+
+- Cada combinación queda en **pedidos** con su fecha y hora **antes** del sorteo; solo cuenta el **primer sorteo después** de entregarla. No se puede ganar con un sorteo que ya pasó.
+- Cuentan las combinaciones gratis y las pagadas. Las cuentas con acceso ilimitado no participan.
+- **3 o 4 aciertos**: el estado queda en **otorgado** y las solicitudes extra se suman solas a la cuenta.
+- **5 o 6 aciertos**: queda **por verificar**. Escríbele al participante a su correo y pídele una foto de su boleto oficial de ese concurso con esos números. Si todo coincide, cambia el estado a **otorgado**. Si no, ponle **rechazado** y escribe el motivo en *notas*.
+- Si escribiste mal un resultado: corrige la fila en **sorteos**, cambia a **cancelado** las gratificaciones que salieron por error y vuelve a pulsar **Revisar ganadores**.
+
+### 9.5 Cambiar los premios o las gratis
+
+En **Code.gs**, al principio:
+- `var FREE = 3;` solicitudes gratis por participante.
+- `var FREE_PER_REQUEST = 1;` combinaciones por solicitud gratis (si lo cambias, cámbialo también en **index.html**: busca `FREE_PER_REQUEST=1`).
+- `var PREMIOS = {...}` cuántas solicitudes extra da cada número de aciertos y cuáles piden foto del boleto.
+
+Los premios son solicitudes gratis de NUMAX, no dinero. Si algún día quieres regalar dinero o productos, consúltalo antes con un abogado: las promociones con premios tienen reglas en México.
 
 ## Si cambias el programa después
 

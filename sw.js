@@ -1,7 +1,7 @@
 /* NUMAX · service worker sencillo: permite instalar la app y abrirla aunque falle la red.
    Siempre intenta traer la versión nueva primero; solo usa la copia guardada si no hay internet.
    No guarda nada de la hoja de Google ni de Mercado Pago. */
-var CACHE = 'numax-v2';
+var CACHE = 'numax-v3';
 var SHELL = ['./', 'index.html', 'logo.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

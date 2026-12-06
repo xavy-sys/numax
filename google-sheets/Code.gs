@@ -1,11 +1,16 @@
 /**
  * NUMAX · Registro de usuarios y pedidos en Google Sheets (sin costo)
- * JVSys · versión 1.2.0 · diciembre 2026
+ * JVSys · versión 1.3.0 · diciembre 2026
  *
  * Cómo funciona:
  *   - La app NUMAX (numax.jvsys.com.mx) manda los datos a este programa.
  *   - Este programa los guarda en las hojas "usuarios", "pedidos" y "eventos".
- *   - Modelo: 3 combinaciones gratis por cuenta; después, paquetes de 5 combinaciones.
+ *   - Modelo: 3 solicitudes gratis por participante (cada una entrega 1 combinación);
+ *     después, paquetes de 5 combinaciones.
+ *   - Gratificaciones: si una combinación entregada por NUMAX acierta 3 o más números
+ *     en un sorteo real, el participante gana solicitudes gratis extra (ver PREMIOS).
+ *     Los resultados reales se escriben en la pestaña "sorteos" y se revisan desde el
+ *     menú NUMAX → Revisar ganadores.
  *   - Las contraseñas NUNCA se guardan: solo una huella (hash) con sal.
  *   - El precio lo calcula este programa, no la página, para que nadie lo altere.
  *   - Cobro con Mercado Pago (Checkout Pro). La llave secreta (Access Token) se
@@ -21,7 +26,9 @@
  * tienen nombres de tabla listos para importar.
  */
 
-var FREE = 3;           // combinaciones gratis por cuenta
+var VERSION = '1.3.0';
+var FREE = 3;              // solicitudes gratis por participante
+var FREE_PER_REQUEST = 1;  // combinaciones que entrega cada solicitud gratis (cámbialo aquí y en index.html)
 var PACK = 5;           // combinaciones por paquete pagado
 var PACK_PRICE = 29;    // MXN por paquete (SUPUESTO: cámbialo aquí y en index.html)
 var N = 56, K = 6;
@@ -29,6 +36,17 @@ var SESSION_DAYS = 30;
 var HASH_ROUNDS = 300;
 var SITE_URL = 'https://numax.jvsys.com.mx/';   // a donde regresa el cliente después de pagar
 var MP_API = 'https://api.mercadopago.com';
+
+// Gratificaciones por aciertos reales (SUPUESTO: ajústalo a tu gusto).
+//   solicitudes: solicitudes gratis extra que se suman a la cuenta.
+//   verificar: true = queda "por verificar" y tú lo cambias a "otorgado" después de
+//              ver la foto del boleto oficial; false = se otorga solo.
+var PREMIOS = {
+  3: { solicitudes: 1,  verificar: false, texto: '1 solicitud gratis extra' },
+  4: { solicitudes: 5,  verificar: false, texto: '5 solicitudes gratis extra' },
+  5: { solicitudes: 20, verificar: true,  texto: '20 solicitudes gratis extra (con foto del boleto)' },
+  6: { solicitudes: 50, verificar: true,  texto: '50 solicitudes gratis extra y reconocimiento especial (con foto del boleto)' }
+};
 
 // Correos con uso ilimitado: se leen de Propiedades del script (ILIMITADOS), sin importar mayúsculas.
 function isUnlimited(correo) {
@@ -41,7 +59,10 @@ var SHEETS = {
              'acepta_mensajes', 'limite_mensual', 'gratis_usadas', 'ultimo_ingreso', 'ingresos', 'sal', 'huella'],
   pedidos:  ['folio', 'fecha', 'correo', 'nombre', 'producto', 'metodo', 'combinaciones',
              'num_combinaciones', 'total_mxn', 'estado', 'metodo_pago', 'notas'],
-  eventos:  ['fecha', 'correo', 'tipo', 'detalle']
+  eventos:  ['fecha', 'correo', 'tipo', 'detalle'],
+  sorteos:  ['concurso', 'fecha', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'adicional'],
+  gratificaciones: ['id', 'fecha', 'correo', 'nombre', 'folio', 'concurso', 'fecha_sorteo', 'combinacion',
+                    'aciertos', 'premio', 'solicitudes_extra', 'estado', 'notas']
 };
 
 /* ---------- Instalación (ejecutar una vez desde el editor) ---------- */
@@ -60,6 +81,8 @@ function setup() {
   us.hideColumns(SHEETS.usuarios.indexOf('sal') + 1, 2);
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
+  // Las fechas de "sorteos" se guardan como texto (dd/mm/aaaa) para que no se confundan día y mes.
+  ss.getSheetByName('sorteos').getRange('B:B').setNumberFormat('@');
   var def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   Logger.log('Listo: pestañas preparadas.');
@@ -86,7 +109,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return out({ ok: true, servicio: 'NUMAX', version: '1.1.0', cobro: mpToken() ? 'Mercado Pago' : 'manual' });
+  return out({ ok: true, servicio: 'NUMAX', version: VERSION, cobro: mpToken() ? 'Mercado Pago' : 'manual' });
 }
 
 var ACTIONS = {
@@ -136,7 +159,7 @@ var ACTIONS = {
   free: function (d, token) {
     var correo = checkToken(token); if (!correo) return fail('Tu sesión terminó. Vuelve a entrar.', 'session');
     var u = findUser(correo); if (!u) return fail('No encontré tu cuenta.', 'session');
-    var used = Number(u.data.gratis_usadas) || 0, left = Math.max(0, FREE - used);
+    var used = Number(u.data.gratis_usadas) || 0, left = freeLeftFor(correo, used);
     if (isUnlimited(correo)) {
       var vip = validCombos(d.combinaciones, 1, PACK);
       if (typeof vip === 'string') return fail(vip);
@@ -147,15 +170,16 @@ var ACTIONS = {
       log(correo, 'ilimitado', vfolio);
       return { ok: true, folio: vfolio, gratis_restantes: PACK, ilimitado: true };
     }
-    var combos = validCombos(d.combinaciones, 1, left);
-    if (typeof combos === 'string') return fail(left ? combos : 'Ya usaste tus ' + FREE + ' combinaciones gratis.');
-    u.set('gratis_usadas', used + combos.length);
+    if (left < 1) return fail('Ya usaste tus solicitudes gratis.');
+    var combos = validCombos(d.combinaciones, 1, FREE_PER_REQUEST);
+    if (typeof combos === 'string') return fail(combos);
+    u.set('gratis_usadas', used + 1);   // cuenta solicitudes, no combinaciones
     var folio = newFolio('GRA');
-    append('pedidos', { folio: folio, fecha: new Date(), correo: correo, nombre: u.data.nombre, producto: 'Gratis (' + combos.length + ')',
+    append('pedidos', { folio: folio, fecha: new Date(), correo: correo, nombre: u.data.nombre, producto: 'Solicitud gratis (' + combos.length + ')',
       metodo: clean(d.metodo, 20), combinaciones: fmtCombos(combos), num_combinaciones: combos.length, total_mxn: 0,
       estado: 'entregado', metodo_pago: 'gratis', notas: '' });
     log(correo, 'gratis', folio);
-    return { ok: true, folio: folio, gratis_restantes: Math.max(0, FREE - used - combos.length) };
+    return { ok: true, folio: folio, gratis_restantes: left - 1 };
   },
 
   order: function (d, token) {
@@ -215,6 +239,24 @@ var ACTIONS = {
       return { folio: r.folio, fecha: r.fecha, producto: r.producto, total: r.total_mxn, estado: r.estado,
                combinaciones: visible ? r.combinaciones : '' };
     }) };
+  },
+
+  // Resultados reales registrados en la pestaña "sorteos" (información pública, sin sesión).
+  draws: function () {
+    return { ok: true, sorteos: readDraws().map(function (x) { return { c: x.c, f: x.f, n: x.n, a: x.a }; }) };
+  },
+
+  // Apartado "Premios": gratificaciones del participante, reglas y último sorteo registrado.
+  myRewards: function (d, token) {
+    var correo = checkToken(token); if (!correo) return fail('Tu sesión terminó. Vuelve a entrar.', 'session');
+    var list = readAll('gratificaciones').filter(function (r) { return r.correo === correo; }).reverse();
+    var ds = readDraws(), last = ds.length ? ds[ds.length - 1] : null;
+    var reglas = Object.keys(PREMIOS).map(function (k) { return { aciertos: Number(k), premio: PREMIOS[k].texto }; });
+    return { ok: true, reglas: reglas, ultimo: last ? { c: last.c, f: last.f, n: last.n, a: last.a } : null,
+      premios: list.map(function (r) {
+        return { concurso: r.concurso, fecha_sorteo: r.fecha_sorteo, combinacion: r.combinacion, aciertos: Number(r.aciertos),
+                 premio: r.premio, estado: r.estado, folio: r.folio };
+      }) };
   }
 };
 
@@ -251,7 +293,8 @@ function checkToken(token) {
 function sheet(name) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }
 function append(name, obj) { sheet(name).appendRow(SHEETS[name].map(function (k) { return obj[k] === undefined ? '' : obj[k]; })); }
 function readAll(name) {
-  var v = sheet(name).getDataRange().getValues(), head = v.shift();
+  var sh = sheet(name); if (!sh) return [];   // pestaña aún no creada (vuelve a ejecutar setup)
+  var v = sh.getDataRange().getValues(), head = v.shift();
   return v.map(function (r) { var o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o; });
 }
 function findUser(correo) {
@@ -284,7 +327,9 @@ function newFolio(p) { return p + '-' + Utilities.formatDate(new Date(), 'Americ
 function publicUser(d) {
   var ili = isUnlimited(d.correo);
   return { nombre: d.nombre, correo: d.correo, acepta_mensajes: d.acepta_mensajes === 'sí', ilimitado: ili,
-           gratis_restantes: ili ? PACK : Math.max(0, FREE - (Number(d.gratis_usadas) || 0)),
+           fecha_nacimiento: isoDate(d.fecha_nacimiento),
+           gratis_restantes: ili ? PACK : freeLeftFor(d.correo, Number(d.gratis_usadas) || 0),
+           gratis_extra: ili ? 0 : bonusFor(d.correo),
            limite_mensual: Number(d.limite_mensual) || 0, ingresos: Number(d.ingresos) || 0 };
 }
 function spentThisMonth(correo) {
@@ -295,6 +340,17 @@ function spentThisMonth(correo) {
     var vivo = r.estado === 'pagado' || (r.estado === 'pendiente de pago' && now - f < 2 * 3600e3);
     return r.correo === correo && f.getFullYear() === y && f.getMonth() === m && vivo;
   }).reduce(function (a, r) { return a + (Number(r.total_mxn) || 0); }, 0);
+}
+// Solicitudes gratis que le quedan: las 3 de regalo + las ganadas por aciertos − las usadas.
+function freeLeftFor(correo, used) { return Math.max(0, FREE + bonusFor(correo) - (Number(used) || 0)); }
+function bonusFor(correo) {
+  return readAll('gratificaciones').filter(function (r) { return r.correo === correo && r.estado === 'otorgado'; })
+    .reduce(function (a, r) { return a + (Number(r.solicitudes_extra) || 0); }, 0);
+}
+function isoDate(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  var t = String(v || '').replace(/^'/, '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '';
 }
 function log(correo, tipo, detalle) { append('eventos', { fecha: new Date(), correo: correo, tipo: tipo, detalle: detalle }); }
 
@@ -382,4 +438,85 @@ function probarMercadoPago() {
   }
   Logger.log(msg);   // se ve en "Registro de ejecución"
   return msg;
+}
+
+/* ---------- Sorteos reales y gratificaciones ---------- */
+// Menú "NUMAX" en la hoja de Google (aparece al abrirla).
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('NUMAX')
+    .addItem('Revisar ganadores', 'revisarGanadores')
+    .addItem('Preparar pestañas', 'setup')
+    .addToUi();
+}
+
+// Lee la pestaña "sorteos". Acepta las columnas de NUMAX (concurso, fecha, n1..n6, adicional)
+// o las del archivo oficial de la Lotería Nacional (CONCURSO, R1..R6, R7, FECHA).
+function readDraws() {
+  var sh = sheet('sorteos'); if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getDataRange().getValues(), head = v.shift().map(function (h) { return String(h).trim().toUpperCase(); });
+  var col = function (names) { for (var i = 0; i < names.length; i++) { var j = head.indexOf(names[i]); if (j >= 0) return j; } return -1; };
+  var iC = col(['CONCURSO']), iF = col(['FECHA']), iA = col(['ADICIONAL', 'R7']);
+  var iN = [1, 2, 3, 4, 5, 6].map(function (k) { return col(['N' + k, 'R' + k]); });
+  if (iC < 0 || iF < 0 || iN.some(function (i) { return i < 0; })) return [];
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), out = [], seen = {};
+  v.forEach(function (r) {
+    var c = parseInt(r[iC], 10), n = iN.map(function (i) { return parseInt(r[i], 10); });
+    var ok = c > 0 && n.every(function (x) { return x >= 1 && x <= N; }) && n.filter(function (x, i) { return n.indexOf(x) === i; }).length === K;
+    if (!ok || seen[c]) return;
+    var ymd = drawYMD(r[iF], tz); if (!ymd) return;
+    var a = iA >= 0 ? parseInt(r[iA], 10) : NaN;
+    seen[c] = true;
+    out.push({ c: c, f: ('0' + ymd[2]).slice(-2) + '/' + ('0' + ymd[1]).slice(-2) + '/' + ymd[0],
+               n: n.sort(function (x, y) { return x - y; }), a: a >= 1 && a <= N ? a : null,
+               // El sorteo es a las 9:00 PM hora del centro de México (UTC-6) = 03:00 UTC del día siguiente.
+               t: Date.UTC(ymd[0], ymd[1] - 1, ymd[2] + 1, 3, 0) });
+  });
+  return out.sort(function (x, y) { return x.c - y.c; });
+}
+function drawYMD(v, tz) {
+  if (v instanceof Date) { var t = Utilities.formatDate(v, tz, 'yyyy-M-d').split('-').map(Number); return t; }
+  var s = String(v || '').trim(), m;
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return [Number(m[3]), Number(m[2]), Number(m[1])];
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return null;
+}
+
+// Compara cada combinación entregada (gratis o pagada) contra el PRIMER sorteo real
+// posterior a su entrega. Si acierta 3 o más, registra la gratificación. No repite.
+// Las cuentas con acceso ilimitado no participan.
+function revisarGanadores() {
+  var draws = readDraws(), nuevos = 0;
+  if (!draws.length) { var m0 = 'La pestaña "sorteos" no tiene resultados todavía.'; Logger.log(m0); toast(m0); return m0; }
+  var ya = {};
+  readAll('gratificaciones').forEach(function (r) { ya[r.folio + '|' + r.concurso + '|' + r.combinacion] = true; });
+  readAll('pedidos').forEach(function (p) {
+    if (!(p.estado === 'pagado' || p.estado === 'entregado') || p.metodo_pago === 'ilimitado' || !p.combinaciones) return;
+    var t = new Date(p.fecha).getTime(); if (!t) return;
+    var dr = null;
+    for (var i = 0; i < draws.length; i++) if (draws[i].t > t) { dr = draws[i]; break; }
+    if (!dr) return;   // todavía no se registra el sorteo siguiente
+    String(p.combinaciones).split(' | ').forEach(function (txt) {
+      var c = txt.split('-').map(Number);
+      var hits = c.filter(function (x) { return dr.n.indexOf(x) >= 0; }).length;
+      var pr = PREMIOS[hits], key = p.folio + '|' + dr.c + '|' + txt;
+      if (!pr || ya[key]) return;
+      ya[key] = true; nuevos++;
+      append('gratificaciones', { id: newFolio('PRE'), fecha: new Date(), correo: p.correo, nombre: p.nombre, folio: p.folio,
+        concurso: dr.c, fecha_sorteo: "'" + dr.f, combinacion: txt, aciertos: hits, premio: pr.texto,
+        solicitudes_extra: pr.solicitudes, estado: pr.verificar ? 'por verificar' : 'otorgado',
+        notas: c.indexOf(dr.a) >= 0 ? 'también acertó el adicional' : '' });
+      log(p.correo, 'gratificacion', p.folio + ' concurso ' + dr.c + ' · ' + hits + ' aciertos');
+    });
+  });
+  var msg = nuevos ? 'Listo: ' + nuevos + ' gratificación(es) nueva(s). Revisa la pestaña "gratificaciones".' : 'Listo: no hay ganadores nuevos.';
+  Logger.log(msg); toast(msg);
+  return msg;
+}
+function toast(msg) { try { SpreadsheetApp.getActiveSpreadsheet().toast(msg, 'NUMAX', 8); } catch (x) {} }
+
+// Opcional: revisar ganadores sola todos los días a las 11 PM. Ejecútala UNA vez desde el editor.
+function activarRevisionDiaria() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'revisarGanadores') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('revisarGanadores').timeBased().everyDays(1).atHour(23).create();
+  Logger.log('Listo: NUMAX revisará ganadores todos los días a las 11 PM.');
 }

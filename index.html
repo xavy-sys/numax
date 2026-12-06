@@ -93,6 +93,17 @@ tr:last-child td{border-bottom:0}
 .ball.add{background:transparent;border:2px solid var(--gold);color:var(--gold-ink)}
 .ball.me{background:radial-gradient(circle at 32% 28%,#C9D3E8 0%,#4A5B82 45%,#1C2740 100%);color:#fff}
 .ball.sm{width:26px;height:26px;font-size:.74rem}
+.ball.tr{background:radial-gradient(circle at 32% 28%,#D8F0E3 0%,#3E9A6E 45%,#1F5A3E 100%);color:#fff}
+.ball.az{background:var(--surface);border:1.5px solid var(--line);color:var(--ink)}
+.mix{display:grid;gap:12px;margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}
+.sliders{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.slider{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;font-size:.86rem}
+.slider b{font-size:.88rem}.slider small{grid-column:1/-1;color:var(--muted);font-size:.76rem}
+.slider input{grid-column:1/-1;width:100%;accent-color:#C49A45}
+.slider output{font-family:var(--f-num);font-size:.78rem;color:var(--gold-ink)}
+.numlist{display:flex;flex-wrap:wrap;gap:6px;font-size:.78rem;color:var(--muted)}
+.numlist span{border:1px solid var(--line);border-radius:99px;padding:2px 8px;background:var(--surface)}
+.honest{border-left:4px solid var(--gold);background:var(--warn-bg);border-radius:8px;padding:10px 12px;font-size:.84rem}
 .ball.hit{outline:3px solid var(--ok);outline-offset:1px}
 .chart{overflow-x:auto}
 .chart svg{display:block;width:100%;height:auto}
@@ -221,6 +232,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
   <a class="tab" href="#generador" data-v="generador">Generador</a>
   <a class="tab" href="#evaluacion" data-v="evaluacion">Evaluación</a>
   <a class="tab" href="#responsable" data-v="responsable">Juego responsable</a>
+  <a class="tab" href="#premios" data-v="premios">Premios</a>
   <a class="tab" href="#cuenta" data-v="cuenta">Mi cuenta</a>
 </div></nav>
 
@@ -280,20 +292,27 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
   <!-- GENERADOR -->
   <section class="card view" data-view="generador" hidden>
     <h1>Generador de selecciones</h1>
-    <p class="muted">Tus primeras 3 combinaciones son gratis. Después puedes comprar paquetes de 5, que llenan las 5 casillas de un boleto de Melate.</p>
+    <p class="muted">Tienes 3 solicitudes gratis; cada una te da 1 combinación. Después puedes comprar paquetes de 5, que llenan las 5 casillas de un boleto de Melate.</p>
     <h3>Método</h3>
     <div class="methods" id="methods">
-      <label class="method"><input type="radio" name="m" value="smart" checked><div><b>Azar inteligente</b><span>Evita fechas, secuencias y figuras populares. Si ganas, es menos probable compartir la bolsa.</span></div></label>
+      <label class="method"><input type="radio" name="m" value="mix" checked><div><b>NUMAX Mix</b><span>Combina estadística, probabilidad, tendencia reciente y tu numerología. Tú decides cuánto pesa cada una.</span></div></label>
+      <label class="method"><input type="radio" name="m" value="smart"><div><b>Azar inteligente</b><span>Evita fechas, secuencias y figuras populares. Si ganas, es menos probable compartir la bolsa.</span></div></label>
       <label class="method"><input type="radio" name="m" value="random"><div><b>Azar puro</b><span>La referencia. Todas las combinaciones por igual.</span></div></label>
       <label class="method"><input type="radio" name="m" value="hot"><div><b>Números frecuentes</b><span>Prioriza los que más han salido. Revisa su resultado en Evaluación.</span></div></label>
       <label class="method"><input type="radio" name="m" value="cold"><div><b>Números atrasados</b><span>Prioriza los que menos han salido. Mismo aviso.</span></div></label>
-      <label class="method"><input type="radio" name="m" value="birth"><div><b>Mi fecha de suerte</b><span>Personal, por gusto. No mejora la probabilidad.</span></div></label>
     </div>
-    <div id="g-birth" hidden style="margin-top:10px">
-      <div class="row"><label for="g-date">Fecha especial</label><input type="date" id="g-date" value="1990-07-14"></div>
-      <div class="note">Mucha gente juega fechas, así que usar la tuya puede aumentar la probabilidad de compartir premio. Completamos con números altos (32 a 56) para compensar. Los números azules salen de tu fecha.</div>
+    <div class="mix" id="g-mix">
+      <div class="sliders">
+        <label class="slider"><b>Estadística</b><output id="w-stat-v"></output><input type="range" id="w-stat" min="0" max="3" step="1" value="2"><small>Cuántas veces ha salido cada número en los últimos 300 sorteos.</small></label>
+        <label class="slider"><b>Métodos predictivos</b><output id="w-trend-v"></output><input type="range" id="w-trend" min="0" max="3" step="1" value="1"><small>Tendencia reciente: promedio móvil exponencial que pesa más los últimos sorteos.</small></label>
+        <label class="slider"><b>Numerología personal</b><output id="w-num-v"></output><input type="range" id="w-num" min="0" max="3" step="1" value="2"><small>Números de tu nombre y tu fecha de nacimiento (sistema pitagórico).</small></label>
+      </div>
+      <div class="row"><label for="g-name">Nombre completo</label><input type="text" id="g-name" autocomplete="name" placeholder="Como te gusta escribirlo"></div>
+      <div class="row"><label for="g-date">Fecha de nacimiento</label><input type="date" id="g-date"></div>
+      <div class="numlist" id="g-numlist" aria-live="polite"></div>
     </div>
-    <div class="row" style="margin-top:12px"><label class="row" style="gap:6px"><input type="checkbox" id="g-bal" checked> Balance par/impar y bajos/altos</label></div>
+    <div class="row" style="margin-top:12px"><label class="row" style="gap:6px"><input type="checkbox" id="g-bal" checked> Probabilidad: suma típica (133 a 209), balance par/impar y bajos/altos, sin patrones populares</label></div>
+    <div class="honest" style="margin-top:10px"><b>Aviso honesto.</b> Estadística, probabilidad, métodos predictivos y numerología te ayudan a elegir con criterio y con gusto, pero <b>ninguno cambia la probabilidad de ganar</b>: cada combinación tiene 1 en 32,468,436, igual que cualquier otra. Los sorteos no tienen memoria. Puedes comprobarlo en la pestaña Evaluación.</div>
     <div class="plan-box" style="margin-top:14px;border:1.5px dashed var(--gold);border-radius:12px;padding:12px 14px">
       <p style="margin:0 0 10px" id="plan-text"></p>
       <button class="btn btn-gold" id="g-go">Generar combinaciones</button>
@@ -331,6 +350,28 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
       <li>Ninguna app, sistema o estadística garantiza premios.</li>
       <li>Si sientes que el juego te causa problemas, busca apoyo profesional. En México puedes llamar a la Línea de la Vida: <span class="num">800 911 2000</span>.</li>
     </ul>
+  </section>
+
+  <!-- PREMIOS -->
+  <section class="card view" data-view="premios" hidden>
+    <h1>Premios NUMAX</h1>
+    <p>Si una combinación que NUMAX te entregó acierta <b>3 o más números</b> en el sorteo real de Melate, te regalamos solicitudes gratis extra. Es nuestra forma de celebrar contigo. No es un premio de la Lotería Nacional: ese lo cobras con tu boleto oficial.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Aciertos</th><th>Gratificación NUMAX</th></tr></thead>
+      <tbody id="p-rules"></tbody>
+    </table></div>
+    <h3>Cómo lo verificamos</h3>
+    <ol class="small">
+      <li>Cada combinación que te damos queda registrada con folio, fecha y hora <b>antes</b> del sorteo. Nadie la puede cambiar después.</li>
+      <li>Cuenta el <b>primer sorteo de Melate después</b> de que recibiste la combinación.</li>
+      <li>Comparamos contra los resultados oficiales que publica la Lotería Nacional.</li>
+      <li>Con 3 o 4 aciertos, las solicitudes extra se suman solas a tu cuenta.</li>
+      <li>Con 5 o 6 aciertos te escribimos al correo de tu cuenta para pedirte una foto de tu boleto oficial de ese concurso con esos números.</li>
+    </ol>
+    <h3>Último sorteo registrado</h3>
+    <div id="p-last" class="small muted">—</div>
+    <h3>Mis premios</h3>
+    <div class="plays" id="p-list"></div>
   </section>
 
   <!-- CUENTA -->
@@ -525,57 +566,115 @@ function patterns(c){const s=[...c].sort((a,b)=>a-b),r=[];
   return r;}
 function balanced(c){const e=c.filter(n=>n%2===0).length,l=c.filter(n=>n<=28).length;return e>=2&&e<=4&&l>=2&&l<=4;}
 function weightedPick(weights,k){const o=[];const w=weights.slice();for(let j=0;j<k;j++){let tot=0;for(let i=1;i<=N;i++)if(!o.includes(i))tot+=w[i];let r=Math.random()*tot;for(let i=1;i<=N;i++){if(o.includes(i))continue;r-=w[i];if(r<=0){o.push(i);break;}}}return o;}
-function birthNums(){const v=$('g-date').value;if(!v)return[];const[y,m,d]=v.split('-').map(Number);const sum=[...(''+d+m+y)].reduce((a,b)=>a+ +b,0);return[...new Set([d,m,y%100,sum,d+m].filter(n=>n>=1&&n<=N))];}
+/* ---------- Insumos de NUMAX Mix ----------
+   Estadística: frecuencia en los últimos 300 sorteos (puntaje z contra lo que da el azar).
+   Predictivo: promedio móvil exponencial (los sorteos recientes pesan más; vida media ≈ 23 sorteos).
+   Numerología: sistema pitagórico con tu nombre y tu fecha de nacimiento.
+   Probabilidad: suma de los 6 números dentro del rango típico (media 171 ± 1 desviación),
+   balance par/impar y bajos/altos, y sin patrones que juega mucha gente.
+   Ninguno de estos insumos cambia la probabilidad real; sirven para elegir con criterio. */
+const SUM_LO=133, SUM_HI=209, LAMBDA=0.97;
+const digitSum=x=>String(x).split('').reduce((a,b)=>a+ +b,0);
+function reduceNum(x){while(x>9&&![11,22,33].includes(x))x=digitSum(x);return x;}
+function to56(x){while(x>N)x=digitSum(x);return x;}
+function letterVal(ch){return (ch.charCodeAt(0)-65)%9+1;}
+function numerology(){
+  const out=[], add=(n,label)=>{if(!(n>=1&&n<=N))return;const f=out.find(o=>o.n===n);if(f){if(!f.label.includes(label))f.label+=' y '+label;}else out.push({n,label});};
+  const v=$('g-date').value;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v)){const[y,m,d]=v.split('-').map(Number);
+    add(reduceNum(digitSum(''+y+m+d)),'tu número de vida');add(d,'tu día de nacimiento');add(m,'tu mes');
+    add(y%100,'tu año');add(d+m,'día + mes');}
+  const L=($('g-name').value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
+  if(L){const all=[...L].reduce((a,c)=>a+letterVal(c),0), vow=[...L].filter(c=>'AEIOU'.includes(c)).reduce((a,c)=>a+letterVal(c),0);
+    add(to56(all),'tu nombre');add(reduceNum(all),'tu número de expresión');if(vow)add(to56(vow),'las vocales de tu nombre');if(all-vow)add(to56(all-vow),'las consonantes de tu nombre');}
+  return out;
+}
+function statZ(){const L=draws.slice(-300),f=freq(L),T=L.length||1,p=K/N,mean=T*p,sd=Math.sqrt(T*p*(1-p))||1;return {f,T,mean,z:f.map((v,i)=>i?(v-mean)/sd:0)};}
+function trendZ(){const L=draws.slice(-300),e=new Array(N+1).fill(0),p=K/N;let W=0,W2=0,w=1;
+  for(let t=L.length-1;t>=0;t--){L[t].n.forEach(x=>e[x]+=w);W+=w;W2+=w*w;w*=LAMBDA;}
+  const sd=Math.sqrt(p*(1-p)*W2)||1;return e.map((v,i)=>i?(v-p*W)/sd:0);}
+const WNAMES=['Nada','Poco','Medio','Mucho'];
+function mixWeights(){return {s:+$('w-stat').value,t:+$('w-trend').value,u:+$('w-num').value};}
+function renderMixInfo(){['w-stat','w-trend','w-num'].forEach(id=>{$(id+'-v').textContent=WNAMES[+$(id).value];});
+  const nl=numerology(), w=mixWeights();
+  $('g-numlist').innerHTML=nl.length?'<b style="width:100%">Tus números de numerología'+(w.u?'':' (no se usan: la numerología está en "Nada")')+':</b>'+nl.map(o=>'<span><b>'+pad(o.n)+'</b> '+o.label+'</span>').join(''):'Escribe tu nombre y tu fecha de nacimiento para ver tus números de numerología.';}
+let mixCache=null;
+function genMix(i,prev){
+  const w=mixWeights(), bal=$('g-bal').checked, S=mixCache.S, T=mixCache.T, nl=mixCache.nl, nset=nl.map(o=>o.n);
+  const score=i=>0.55*w.s*S.z[i]+0.55*w.t*T[i]+(nset.includes(i)?0.9*w.u:0);
+  const weights=Array.from({length:N+1},(_,i)=>i?Math.exp(score(i)):0);
+  for(let t=0;t<6000;t++){
+    const c=weightedPick(weights,6).sort((a,b)=>a-b), key=c.join('-');
+    if(prev.includes(key))continue;
+    if(c.filter(n=>nset.includes(n)).length>3)continue;   // máximo 3 números personales: las fechas son muy jugadas
+    if(bal){const sum=c.reduce((a,b)=>a+b,0);if(sum<SUM_LO||sum>SUM_HI||!balanced(c)||patterns(c).length)continue;}
+    return {n:c,me:c.filter(n=>w.u&&nset.includes(n)),src:c.map(n=>{
+      if(w.u&&nset.includes(n))return{n,k:'num',txt:pad(n)+' ('+nl.find(o=>o.n===n).label+')'};
+      const zs=w.s*S.z[n], zt=w.t*T[n];
+      if(zs>=zt&&S.z[n]>0.6&&w.s)return{n,k:'stat',txt:pad(n)+' (salió '+S.f[n]+' veces; el azar espera '+Math.round(S.mean)+')'};
+      if(T[n]>0.6&&w.t)return{n,k:'trend',txt:pad(n)+' (al alza en los últimos sorteos)'};
+      return{n,k:'az',txt:pad(n)};})};
+  }
+  return {n:pickFrom(range(1,N),6,[]).sort((a,b)=>a-b),me:[],src:null};
+}
 function genOne(method,i){
   const bal=$('g-bal').checked, f=freq(draws.slice(-300));
   for(let t=0;t<4000;t++){
     let c,me=[];
     if(method==='random'||method==='smart') c=pickFrom(range(1,N),6,[]);
     else if(method==='hot'||method==='cold'){const mean=f.slice(1).reduce((a,b)=>a+b,0)/N;const w=f.map((v,j)=>j===0?0:Math.max(.05,method==='hot'?Math.pow(v/mean,4):Math.pow(mean/Math.max(v,1),4)));c=weightedPick(w,6);}
-    else{const b=birthNums();const k=Math.min(b.length,i%2?2:3);for(let j=0;j<k;j++)me.push(b[(i+j)%b.length]);me=[...new Set(me)];c=[...me,...pickFrom(range(32,N),6-me.length,me)];}
     if(method==='smart'&&(patterns(c).length||c.filter(n=>n>31).length<3)) continue;
-    if(bal&&method!=='birth'&&!balanced(c)) continue;
+    if(bal&&!balanced(c)) continue;
     return {n:c.sort((a,b)=>a-b),me};
   }
   return {n:pickFrom(range(1,N),6,[]).sort((a,b)=>a-b),me:[]};
 }
-const methodWhy={smart:'Al azar, filtrada para evitar patrones que juega mucha gente.',random:'Al azar, sin filtros. Es la referencia de comparación.',hot:'Sesgada hacia los números que más salieron en los últimos 300 sorteos.',cold:'Sesgada hacia los números que menos salieron en los últimos 300 sorteos.',birth:'Incluye números de tu fecha y el resto al azar entre 32 y 56.'};
+function genList(m,k){if(m!=='mix')return Array.from({length:k},(_,i)=>genOne(m,i));
+  mixCache={S:statZ(),T:trendZ(),nl:numerology()};const out=[];for(let i=0;i<k;i++)out.push(genMix(i,out.map(c=>c.n.join('-'))));return out;}
+const methodWhy={mix:'NUMAX Mix.',smart:'Al azar, filtrada para evitar patrones que juega mucha gente.',random:'Al azar, sin filtros. Es la referencia de comparación.',hot:'Sesgada hacia los números que más salieron en los últimos 300 sorteos.',cold:'Sesgada hacia los números que menos salieron en los últimos 300 sorteos.'};
 let combos=[];
 /* ---------- Próximo sorteo Melate (mié, vie y dom 9:00 PM, hora del centro de México) ---------- */
 (function(){const el=document.getElementById('next-draw');if(!el)return;
   const mx=new Date(Date.now()-6*3600e3), D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   for(let i=0;i<8;i++){const d=new Date(mx.getTime()+i*864e5), w=d.getUTCDay();
     if([0,3,5].includes(w)&&(i>0||mx.getUTCHours()<21)){el.textContent=(i===0?'hoy':i===1?'mañana':D[w])+' '+d.getUTCDate()+' a las 9:00 PM';return;}}})();
-/* ---------- Plan: 3 gratis, luego paquetes de 5 ---------- */
-const FREE=3, PACK=5, PACK_PRICE=29; // SUPUESTO: precio del paquete. Cámbialo aquí y en Code.gs (PACK_PRICE).
+/* ---------- Plan: 3 solicitudes gratis (1 combinación cada una), luego paquetes de 5 ---------- */
+const FREE=3, FREE_PER_REQUEST=1, PACK=5, PACK_PRICE=29; // Cambia FREE_PER_REQUEST aquí y en Code.gs. // SUPUESTO: precio del paquete. Cámbialo aquí y en Code.gs (PACK_PRICE).
 function curUser(){return typeof users==='function'&&user?users()[user]:null;}
 function unlimited(){const u=curUser();return !!(u&&u.unlimited);}
 function freeLeft(){const u=curUser();if(!u)return 0;if(u.unlimited)return PACK;return u.server?(u.freeLeft==null?FREE:u.freeLeft):Math.max(0,FREE-(u.freeUsed||0));}
 function renderPlan(){const f=freeLeft(), b=$('g-go');
   if(unlimited()){b.textContent='Generar 5 combinaciones';b.className='btn btn-gold';$('plan-text').innerHTML='<b>Tu cuenta tiene acceso ilimitado.</b> Genera las combinaciones que quieras, sin costo.';return;}
-  b.textContent=f>0?'Generar '+f+' combinaciones gratis':'Comprar paquete de 5 combinaciones · $'+PACK_PRICE;
+  const one=FREE_PER_REQUEST===1, u=curUser(), extra=u&&u.bonus?u.bonus:0;
+  b.textContent=f>0?'Pedir '+(one?'1 combinación gratis':FREE_PER_REQUEST+' combinaciones gratis'):'Comprar paquete de 5 combinaciones · $'+PACK_PRICE;
   b.className='btn '+(f>0?'btn-gold':'btn-navy');
-  $('plan-text').innerHTML=f>0?'Tienes <b>'+f+' combinaciones gratis</b>. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.':'Ya usaste tus combinaciones gratis. Cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.';}
+  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.':'Ya usaste tus solicitudes gratis. Cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';}
 function method(){return document.querySelector('input[name=m]:checked').value;}
+const SRC_NAME={stat:'Estadística',trend:'Tendencia',num:'Numerología',az:'Al azar'}, SRC_CLS={stat:'',trend:' tr',num:' me',az:' az'};
+function mixWhy(c){const g={};c.src.forEach(s=>(g[s.k]=g[s.k]||[]).push(s.txt));
+  return ['num','stat','trend','az'].filter(k=>g[k]).map(k=>SRC_NAME[k]+': '+g[k].join(', ')).join('. ')+'.';}
 function showCombos(list,m){
-  $('g-out').innerHTML=list.map((c,i)=>{const e=c.n.filter(x=>x%2===0).length,l=c.n.filter(x=>x<=28).length,p=patterns(c.n);
-    return '<div class="sug"><span class="l">'+'ABCDE'[i]+'</span><span class="balls">'+c.n.map(n=>'<span class="ball'+(c.me.includes(n)?' me':'')+'">'+pad(n)+'</span>').join('')+'</span><p class="why">'+methodWhy[m]+' '+e+' pares y '+(6-e)+' impares, '+l+' bajos y '+(6-l)+' altos'+(p.length?'. Ojo: '+p.join(', '):'')+'. Probabilidad de 6 aciertos: 1 en 32,468,436, igual que cualquier otra.</p></div>';}).join('');
+  const mixed=m==='mix';
+  $('g-out').innerHTML=(mixed?'<div class="legend"><span><i class="sw" style="background:#4A5B82"></i>Numerología</span><span><i class="sw" style="background:var(--gold)"></i>Estadística</span><span><i class="sw" style="background:#3E9A6E"></i>Tendencia</span><span><i class="sw" style="background:var(--surface);border:1px solid var(--line)"></i>Al azar</span></div>':'')+
+  list.map((c,i)=>{const e=c.n.filter(x=>x%2===0).length,l=c.n.filter(x=>x<=28).length,p=patterns(c.n),sum=c.n.reduce((a,b)=>a+b,0);
+    const cls=n=>{if(mixed&&c.src){const s=c.src.find(x=>x.n===n);return SRC_CLS[s.k];}return c.me.includes(n)?' me':'';};
+    return '<div class="sug"><span class="l">'+'ABCDE'[i]+'</span><span class="balls">'+c.n.map(n=>'<span class="ball'+cls(n)+'">'+pad(n)+'</span>').join('')+'</span><p class="why">'+(mixed&&c.src?mixWhy(c):methodWhy[m])+' Suma '+sum+(sum>=SUM_LO&&sum<=SUM_HI?' (rango típico)':'')+', '+e+' pares y '+(6-e)+' impares, '+l+' bajos y '+(6-l)+' altos'+(p.length?'. Ojo: '+p.join(', '):'')+'. Probabilidad de 6 aciertos: 1 en 32,468,436, igual que cualquier otra.</p></div>';}).join('');
 }
 const NOT_TICKET='Esto es el servicio de combinaciones NUMAX; no es un boleto oficial de Melate. Para participar, registra tus números en un expendio autorizado de la Lotería Nacional.';
 async function go(){
   const m=method(), f=freeLeft(), box=$('b-res'), btn=$('g-go'); box.hidden=true;
   if(f>0){
-    const list=Array.from({length:f},(_,i)=>genOne(m,i)); let ref;
+    const list=genList(m,unlimited()?PACK:FREE_PER_REQUEST); let ref;
     if(online()){btn.disabled=true;const res=await api('free',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.hidden=false;box.className='badbox';box.innerHTML='<b>No pudimos entregarte tus combinaciones.</b> '+res.error;return;}
       const u=users();u[user].freeLeft=res.gratis_restantes;u[user].unlimited=!!res.ilimitado;saveUsers(u);ref=res.folio;}
-    else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+list.length;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
+    else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+1;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
     combos=list; showCombos(list,m);
-    box.hidden=false;box.className='okbox';box.innerHTML='<b>Tus '+list.length+' combinaciones'+(unlimited()?'':' gratis')+'.</b> Quedaron guardadas en Mi cuenta con el folio <span class="num">'+ref+'</span>. '+NOT_TICKET;
+    box.hidden=false;box.className='okbox';box.innerHTML='<b>'+(list.length===1?'Tu combinación':'Tus '+list.length+' combinaciones')+(unlimited()?'':' gratis')+'.</b> '+(list.length===1?'Quedó guardada':'Quedaron guardadas')+' en Mi cuenta con el folio <span class="num">'+ref+'</span>. '+NOT_TICKET;
   } else {
     const lim=+$('r-lim').value||0, cost=PACK_PRICE;
     if(!online()&&lim&&spent.v+cost>lim){box.hidden=false;box.className='badbox';box.innerHTML='<b>Esta compra pasa tu límite mensual.</b> Llevas $'+fmt(spent.v)+' de $'+fmt(lim)+'. Puedes cambiar el límite en Juego responsable.';return;}
-    const list=Array.from({length:PACK},(_,i)=>genOne(m,i));
+    const list=genList(m,PACK);
     if(online()){btn.disabled=true;box.hidden=false;box.className='note';box.textContent='Registrando tu pedido…';
       const res=await api('order',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
@@ -591,7 +690,8 @@ async function go(){
   }
   renderPlan();
 }
-document.querySelectorAll('input[name=m]').forEach(r=>r.addEventListener('change',()=>{$('g-birth').hidden=method()!=='birth';}));
+document.querySelectorAll('input[name=m]').forEach(r=>r.addEventListener('change',()=>{$('g-mix').hidden=method()!=='mix';}));
+['w-stat','w-trend','w-num','g-name','g-date'].forEach(id=>$(id).addEventListener('input',renderMixInfo));
 $('g-go').addEventListener('click',go);
 
 /* ---------- Compra simulada + límite ---------- */
@@ -609,8 +709,8 @@ $('r-reset').addEventListener('click',()=>{spent={m:monthKey(),v:0};store.set('s
 /* ---------- Evaluación cronológica ---------- */
 function evaluate(){
   const start=Math.min(100,Math.floor(draws.length/3)), r=mulberry(7);
-  const meth={'Azar puro (referencia)':[], 'Números frecuentes':[], 'Números atrasados':[], 'Azar inteligente':[]};
-  const f=new Array(N+1).fill(0); for(let i=0;i<start;i++) draws[i].n.forEach(x=>f[x]++);
+  const meth={'Azar puro (referencia)':[], 'Números frecuentes':[], 'Números atrasados':[], 'Tendencia (predictivo)':[], 'Azar inteligente':[]};
+  const f=new Array(N+1).fill(0), ew=new Array(N+1).fill(0); for(let i=0;i<start;i++){draws[i].n.forEach(x=>f[x]++);for(let j=1;j<=N;j++)ew[j]*=LAMBDA;draws[i].n.forEach(x=>ew[x]++);}
   const rpick=filter=>{for(;;){const p=[];while(p.length<6){const x=1+Math.floor(r()*N);if(!p.includes(x))p.push(x);}if(!filter||(!patterns(p).length&&p.filter(n=>n>31).length>=3))return p;}};
   for(let t=start;t<draws.length;t++){
     const win=draws[t].n, idx=[...Array(N).keys()].map(i=>i+1).sort((a,b)=>f[b]-f[a]||a-b);
@@ -618,8 +718,9 @@ function evaluate(){
     meth['Azar puro (referencia)'].push(hits(rpick(false)));
     meth['Números frecuentes'].push(hits(idx.slice(0,6)));
     meth['Números atrasados'].push(hits(idx.slice(-6)));
+    meth['Tendencia (predictivo)'].push(hits([...Array(N).keys()].map(i=>i+1).sort((a,b)=>ew[b]-ew[a]||a-b).slice(0,6)));
     meth['Azar inteligente'].push(hits(rpick(true)));
-    win.forEach(x=>f[x]++);
+    win.forEach(x=>f[x]++); for(let j=1;j<=N;j++)ew[j]*=LAMBDA; win.forEach(x=>ew[x]++);
   }
   const E=36/56;
   const rows=Object.entries(meth).map(([k,v])=>{const n=v.length,m=v.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/(n-1)),h=1.96*sd/Math.sqrt(n);return{k,n,m,lo:m-h,hi:m+h};});
@@ -646,7 +747,9 @@ function signIn(mail){user=mail;store.set("session",mail);logEvent("login");gate
 function gate(){
   const u=users(), on=!!(user&&u[user]);
   $('auth').hidden=on; $('appnav').hidden=!on; $('appmain').hidden=!on; $('who').hidden=!on;
-  if(on){$('who-name').textContent=u[user].name.split(' ')[0];renderAccount();renderPlan();show();}
+  if(on){$('who-name').textContent=u[user].name.split(' ')[0];
+    if(!$('g-name').value)$('g-name').value=u[user].name||''; if(!$('g-date').value&&u[user].birth)$('g-date').value=u[user].birth;
+    renderMixInfo();renderAccount();renderPlan();show();if(location.hash==='#premios')renderPremios();}
 }
 function authTab(reg){$('a-tab-reg').setAttribute('aria-pressed',reg);$('a-tab-log').setAttribute('aria-pressed',!reg);$('f-reg').hidden=!reg;$('f-log').hidden=reg;}
 $('a-tab-reg').addEventListener('click',()=>authTab(true)); $('a-tab-log').addEventListener('click',()=>authTab(false));
@@ -663,11 +766,11 @@ $('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-
     const btn=e.submitter||$('f-reg').querySelector('button[type=submit]');btn.disabled=true;er.textContent='Creando tu cuenta…';
     const res=await api('register',{nombre:name,correo:mail,password:pass,fecha_nacimiento:birth,acepta_privacidad:true,acepta_mensajes:$('r-news').checked});
     btn.disabled=false; if(!res.ok) return er.textContent=res.error;
-    store.set('token',res.token); cacheServerUser(res.user); er.textContent=''; return signIn(mail);
+    store.set('token',res.token); cacheServerUser(res.user); {const uu=users();if(uu[mail]&&!uu[mail].birth){uu[mail].birth=birth;saveUsers(uu);}} er.textContent=''; return signIn(mail);
   }
   const u=users(); if(u[mail]) return er.textContent='Ya existe una cuenta con ese correo. Usa "Entrar".';
   u[mail]={name,birth,pass:await hash(pass),news:$('r-news').checked,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);er.textContent='';signIn(mail);});
-function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes,unlimited:!!su.ilimitado});saveUsers(u);
+function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes,unlimited:!!su.ilimitado,bonus:su.gratis_extra||0},su.fecha_nacimiento?{birth:su.fecha_nacimiento}:{});saveUsers(u);
   if(su.limite_mensual!==undefined){$('r-lim').value=su.limite_mensual;store.set('limit',su.limite_mensual);}}
 $('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('l-mail').value.trim().toLowerCase(),u=users();
   if(online()){$('l-err').textContent='Entrando…';const res=await api('login',{correo:mail,password:$('l-pass').value});
@@ -723,12 +826,26 @@ function renderAccount(){
 $('c-plays').addEventListener('click',e=>{const b=e.target.closest('[data-sim]');if(!b)return;const u=users(),p=u[user].plays[+b.dataset.sim];
   p.result=pickFrom(range(1,N),6,[]).sort((a,b)=>a-b);saveUsers(u);renderAccount();});
 
+/* ---------- Premios ---------- */
+const RULES=[[3,'1 solicitud gratis extra'],[4,'5 solicitudes gratis extra'],[5,'20 solicitudes gratis extra (con foto del boleto)'],[6,'50 solicitudes gratis extra y reconocimiento especial (con foto del boleto)']];
+function lastDrawHTML(d){return d?'<div class="row" style="gap:8px">Concurso <b class="num">'+d.c+'</b> del '+d.f+': '+ballsHTML(d.n)+(d.a?' adicional '+ballsHTML([d.a],'add'):'')+'</div>':'Todavía no hay sorteos registrados.';}
+async function renderPremios(){
+  $('p-rules').innerHTML=RULES.map(r=>'<tr><td class="num">'+r[0]+' de 6</td><td>'+r[1]+'</td></tr>').join('');
+  if(!online()){$('p-last').innerHTML=src==='demo'?'Datos de ejemplo.':lastDrawHTML(draws[draws.length-1]);
+    $('p-list').innerHTML='<p class="small muted">En el prototipo no hay premios reales. Cuando la app está conectada a tu registro, aquí aparecen tus aciertos.</p>';return;}
+  $('p-list').innerHTML='<p class="small muted">Cargando tus premios…</p>';
+  const res=await api('myRewards',{}); if(!res.ok){$('p-list').innerHTML='<p class="small">'+(res.error||'No pudimos cargar tus premios.')+'</p>';return;}
+  if(res.reglas&&res.reglas.length)$('p-rules').innerHTML=res.reglas.map(r=>'<tr><td class="num">'+r.aciertos+' de 6</td><td>'+r.premio+'</td></tr>').join('');
+  $('p-last').innerHTML=lastDrawHTML(res.ultimo);
+  $('p-list').innerHTML=res.premios.length?res.premios.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b>Concurso '+p.concurso+' · '+p.aciertos+' aciertos</b><span class="pill '+(p.estado==='otorgado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="balls">'+String(p.combinacion).split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span><span class="small muted">'+p.premio+' · folio '+p.folio+(p.estado==='por verificar'?' · Te escribiremos al correo de tu cuenta para pedirte la foto de tu boleto.':'')+'</span></div>').join(''):'<p class="small muted">Aún no tienes premios. Cada combinación que recibes participa en el sorteo siguiente.</p>';
+}
+
 /* ---------- Navegación ---------- */
-const views=['inicio','historial','explorador','generador','evaluacion','responsable','cuenta','privacidad'];
+const views=['inicio','historial','explorador','generador','evaluacion','responsable','premios','cuenta','privacidad'];
 function show(){const h=location.hash.slice(1),v=views.includes(h)?h:'inicio';
   document.querySelectorAll('.view').forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));}
-window.addEventListener('hashchange',()=>{show();if(location.hash==='#cuenta'&&user)renderAccount();});
+window.addEventListener('hashchange',()=>{show();if(location.hash==='#cuenta'&&user)renderAccount();if(location.hash==='#premios'&&user)renderPremios();});
 $('h-q').addEventListener('input',renderHist); $('x-win').addEventListener('change',renderExplorer);
 
 function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige un método y pulsa el botón dorado. Cada combinación viene con su explicación.</p>';}
@@ -741,7 +858,9 @@ if(online()){
 }
 renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate(); payReturn();
 // En el sitio, si existe melate.csv junto a esta página, se usa automáticamente.
-fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'));
+fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'))
+  // Si la pestaña "sorteos" de tu hoja tiene el histórico oficial (50 sorteos o más), se usa ese.
+  .then(()=>online()?api('draws',{}):null).then(res=>{if(res&&res.ok&&res.sorteos&&res.sorteos.length>=50&&(src==='demo'||res.sorteos.length>=draws.length))setData(res.sorteos,'server','resultados oficiales registrados en NUMAX');}).catch(()=>{});
 })();
 </script>
 
