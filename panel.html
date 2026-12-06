@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111827">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<title>NUMAX · Panel de usuarios</title>
+<!-- La misma dirección de Apps Script que index.html (PASO 6 de la guía). -->
+<script>window.NUMAX_API_URL = "https://script.google.com/macros/s/AKfycbwFPhpYolPZReXtuNX2iB_6s_XoppYeOC1piRiJ1nvRKyavRU1JpuBadKUUg5OAE2WE/exec";</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{--bg:#EEF1F5;--surface:#fff;--ink:#111827;--muted:#4B5568;--line:#D8DEE8;--soft:#F5F7FA;--navy:#111827;--bar:#1C2740;--gold:#C49A45;--gold-ink:#7A5A16;
+  --ok:#1F7A50;--ok-bg:#E5F4EC;--warn:#9A5B00;--warn-bg:#FFF3DF;--bad:#B42318;--bad-bg:#FDECEA;--f:'Inter',system-ui,sans-serif;--fd:'Archivo',var(--f);--fm:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f)}
+[hidden]{display:none!important}
+header{background:var(--navy);color:#F3F4F6;padding:12px 16px;position:sticky;top:0;z-index:5}
+.hwrap{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header img{width:32px;height:32px}
+header h1{font:800 1.1rem var(--fd);margin:0;letter-spacing:.02em}
+header h1 span{color:#E8CB8A}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:#C9D1DE}
+.dot{width:9px;height:9px;border-radius:50%;background:#6B7280}
+.dot.on{background:#34D399;box-shadow:0 0 0 3px rgba(52,211,153,.25)}
+.seg{margin-left:auto;display:inline-flex;border:1px solid #3B4A68;border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:.85rem;background:transparent;color:#E5E7EB;border:0;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--gold);color:var(--navy);font-weight:600}
+.btn{font:inherit;font-weight:600;border-radius:10px;padding:9px 14px;cursor:pointer;border:1.5px solid var(--gold);background:var(--gold);color:var(--navy)}
+.btn.ghost{background:transparent;color:inherit;border-color:#3B4A68;font-weight:500;padding:6px 10px;font-size:.85rem}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font:700 1rem var(--fd);margin:0 0 4px}
+.card .sub{margin:0 0 12px;color:var(--muted);font-size:.85rem}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .v{font:700 1.7rem var(--fm);line-height:1.1}
+.kpi .k{font-size:.82rem;color:var(--muted);margin-top:2px}
+.kpi.hl{border-color:var(--gold);box-shadow:inset 4px 0 0 var(--gold)}
+.bars{display:grid;gap:6px}
+.br{display:grid;grid-template-columns:minmax(110px,38%) 1fr auto;align-items:center;gap:8px;font-size:.86rem}
+.br .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br .track{height:14px;background:var(--soft);border-radius:0 4px 4px 0}
+.br .fill{height:100%;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+.br .val{font:500 .82rem var(--fm);min-width:3.5em;text-align:right}
+.br:hover .fill{background:var(--gold)}
+.cols{display:flex;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid var(--line);padding-top:6px}
+.cols div{flex:1;background:var(--bar);border-radius:4px 4px 0 0;min-height:1px;position:relative}
+.cols div:hover{background:var(--gold)}
+.axis{display:flex;gap:2px;font:500 .68rem var(--fm);color:var(--muted)}
+.axis span{flex:1;text-align:center;overflow:hidden}
+.tbl{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:var(--soft);position:sticky;top:0;font-weight:600}
+td.r,th.r{text-align:right}
+.num{font-family:var(--fm)}
+.pill{display:inline-block;font-size:.74rem;padding:2px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line)}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.muted{color:var(--muted)}
+.small{font-size:.82rem}
+.note{background:var(--warn-bg);color:#5C3A00;border-radius:10px;padding:10px 12px;font-size:.85rem}
+.err{color:var(--bad);min-height:1.2em;margin:0}
+.login{max-width:380px;margin:60px auto}
+.login label{display:grid;gap:4px;font-weight:600;font-size:.9rem}
+.login input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.cmp{display:grid;gap:8px}
+.cmp .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:.86rem;padding:8px 10px;background:var(--soft);border-radius:10px}
+.cmp .row b{font-family:var(--fm)}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.empty{color:var(--muted);font-size:.86rem;padding:8px 0}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <img src="logo.svg" alt="">
+  <h1>NUMAX <span>· Panel de usuarios</span></h1>
+  <span class="live" id="live" hidden><span class="dot" id="dot"></span><span id="live-t">—</span></span>
+  <div class="seg" id="range" role="group" aria-label="Periodo" hidden>
+    <button data-d="1" aria-pressed="false">24 horas</button><button data-d="7" aria-pressed="true">7 días</button><button data-d="30" aria-pressed="false">30 días</button>
+  </div>
+  <button class="btn ghost" id="out" hidden>Salir</button>
+</div></header>
+
+<section class="card login" id="login">
+  <h2>Entrar al panel</h2>
+  <p class="sub">Usa tu cuenta de NUMAX. Solo los correos autorizados en la propiedad ADMINS del Apps Script pueden ver estos datos.</p>
+  <form id="f" style="display:grid;gap:10px">
+    <label>Correo<input type="email" id="mail" autocomplete="email" required></label>
+    <label>Contraseña<input type="password" id="pass" autocomplete="current-password" required></label>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>En línea ahora</h2>
+      <p class="sub">Personas con la app abierta en los últimos 3 minutos.</p>
+      <div id="online"></div>
+    </section>
+    <section class="card">
+      <h2>Embudo: de la visita a la compra</h2>
+      <p class="sub">Cuántas personas (navegadores) llegaron a cada paso en el periodo.</p>
+      <div class="bars" id="funnel"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Entraron y no eligieron números</h2>
+    <p class="sub" id="noel-sub">Visitas en las que nadie pidió combinaciones. La última columna dice hasta dónde llegaron.</p>
+    <div class="tbl"><table><thead><tr><th>Cuándo</th><th>Quién</th><th class="r">Tiempo</th><th>Hasta dónde llegó</th><th>Pantallas</th><th>Llegó desde</th><th>Aparato</th></tr></thead><tbody id="noel"></tbody></table></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Cuánto tiempo se quedan</h2>
+      <p class="sub" id="dur-sub"></p>
+      <div class="bars" id="dur"></div>
+    </section>
+    <section class="card">
+      <h2>Qué los hace regresar</h2>
+      <p class="sub">Del total de personas, qué parte volvió otro día según lo que hizo en su primera visita. Son pistas para probar ofertas, no certezas.</p>
+      <div class="cmp" id="ret"></div>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Regresos por día de la semana</h2>
+      <p class="sub" id="retday-sub">Melate se sortea miércoles, viernes y domingo.</p>
+      <div class="cols" id="retday"></div><div class="axis" id="retday-x"></div>
+    </section>
+    <section class="card">
+      <h2>De dónde llegan y cuántos regresan</h2>
+      <p class="sub">Origen de la primera visita del periodo.</p>
+      <div class="tbl" style="max-height:260px"><table><thead><tr><th>Origen</th><th class="r">Personas</th><th class="r">Regresaron</th><th class="r">%</th></tr></thead><tbody id="retsrc"></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card"><h2>Visitas por día</h2><p class="sub">Sesiones que empezaron cada día (hora de la Ciudad de México).</p><div class="cols" id="days"></div><div class="axis" id="days-x"></div></section>
+    <section class="card"><h2>Horas con más visitas</h2><p class="sub">Para saber cuándo mandar mensajes o publicar anuncios.</p><div class="cols" id="hours"></div><div class="axis" id="hours-x"></div></section>
+  </div>
+
+  <div class="grid">
+    <section class="card"><h2>Pantallas que abren</h2><p class="sub">Sesiones que vieron cada pantalla. "acceso" es la pantalla de crear cuenta o entrar.</p><div class="bars" id="screens"></div></section>
+    <section class="card"><h2>Métodos que eligen</h2><p class="sub">Veces que se entregaron combinaciones con cada método.</p><div class="bars" id="methods"></div></section>
+  </div>
+  <div class="grid">
+    <section class="card"><h2>Origen de las visitas</h2><p class="sub">Para medir anuncios agrega ?utm_source=facebook (o el nombre del anuncio) al enlace.</p><div class="bars" id="src"></div></section>
+    <section class="card"><h2>Aparato</h2><p class="sub">"app instalada" = abrieron NUMAX desde el ícono del celular.</p><div class="bars" id="dev"></div></section>
+  </div>
+
+  <section class="card">
+    <div class="flex" style="justify-content:space-between"><div><h2>Cuentas que nunca han pedido combinaciones</h2>
+      <p class="sub">Se registraron pero no tienen ningún pedido. Escribe solo a quienes aceptaron mensajes.</p></div>
+      <button class="btn ghost" id="csv" style="border-color:var(--line);color:var(--ink)">Descargar lista (CSV)</button></div>
+    <div class="tbl"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Se registró</th><th>Última vez</th><th class="r">Veces que entró</th><th>Acepta mensajes</th></tr></thead><tbody id="nopay"></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Lo último que pasó</h2>
+    <p class="sub">Movimientos de la app y del servidor (registros, combinaciones, pedidos y pagos).</p>
+    <div class="tbl"><table><thead><tr><th>Hora</th><th>Quién</th><th>Qué</th><th>Detalle</th></tr></thead><tbody id="feed"></tbody></table></div>
+  </section>
+
+  <p class="small muted" id="foot"></p>
+</main>
+
+<script>
+(function(){
+"use strict";
+var API=(window.NUMAX_API_URL||'').trim(), $=function(i){return document.getElementById(i);};
+var TOK='numax.admin.token', days=7, timer=0, last=null, busy=false;
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+var fmt=function(n){return Number(n||0).toLocaleString('es-MX');};
+var dur=function(s){s=Math.round(s||0);if(s<60)return s+' s';var m=Math.floor(s/60);if(m<60)return m+' min '+(s%60?(s%60)+' s':'');return Math.floor(m/60)+' h '+(m%60)+' min';};
+var when=function(t){var d=new Date(t),n=new Date(),same=d.toDateString()===n.toDateString();
+  return same?d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});};
+var pct=function(a,b){return b?Math.round(a/b*100)+'%':'—';};
+
+async function call(action,data){
+  try{var r=await fetch(API,{method:'POST',body:JSON.stringify({action:action,data:data||{},token:localStorage.getItem(TOK)||''})});return await r.json();}
+  catch(e){return {ok:false,error:'Sin conexión con la hoja de Google. Revisa tu internet.'};}
+}
+function bars(id,list,fmtv){
+  var max=Math.max.apply(null,list.map(function(x){return x[1];}).concat([1]));
+  $(id).innerHTML=list.length?list.map(function(x){return '<div class="br" title="'+esc(x[0])+': '+fmt(x[1])+'"><span class="lab">'+esc(x[0])+'</span><span class="track"><span class="fill" style="display:block;width:'+(x[1]/max*100)+'%"></span></span><span class="val">'+(fmtv?fmtv(x):fmt(x[1]))+'</span></div>';}).join(''):'<p class="empty">Todavía no hay datos en este periodo.</p>';
+}
+function cols(id,list){
+  var max=Math.max.apply(null,list.map(function(x){return x[1];}).concat([1]));
+  $(id).innerHTML=list.map(function(x){return '<div title="'+esc(x[0])+': '+fmt(x[1])+'" style="height:'+(x[1]/max*100)+'%"></div>';}).join('');
+  $(id+'-x').innerHTML=list.map(function(x){return '<span>'+esc(x[2]!=null?x[2]:x[0])+'</span>';}).join('');
+}
+function render(r){
+  last=r; var k=r.kpi;
+  $('kpis').innerHTML=[
+    [k.enLinea,'en línea ahora',1],[k.visitantes,'personas que entraron'],[k.nuevos,'nuevas'],[k.regresan,'que ya habían venido'],
+    [k.sesiones,'visitas (sesiones)'],[dur(k.segMediana),'tiempo típico por visita'],[k.registros,'cuentas nuevas'],
+    [k.generaron,'visitas que pidieron números'],[k.sinElegir,'visitas sin elegir números',1],[k.pagos,'paquetes pagados'],['$'+fmt(k.ingresos),'ingresos (MXN)'],
+    [k.usuariosTotal,'cuentas en total'],[k.aceptanMensajes,'aceptan mensajes']
+  ].map(function(x){return '<div class="kpi'+(x[2]?' hl':'')+'"><div class="v">'+(typeof x[0]==='number'?fmt(x[0]):esc(x[0]))+'</div><div class="k">'+x[1]+'</div></div>';}).join('');
+
+  $('online').innerHTML=r.online.length?'<div class="tbl" style="max-height:260px"><table><thead><tr><th>Quién</th><th>Viendo</th><th class="r">Lleva</th><th>Aparato</th></tr></thead><tbody>'+
+    r.online.map(function(o){return '<tr><td>'+esc(o.quien)+'</td><td>'+esc(o.pantalla||'—')+'</td><td class="r num">'+dur(o.seg)+'</td><td>'+esc(o.dev)+'</td></tr>';}).join('')+'</tbody></table></div>'
+    :'<p class="empty">Nadie en este momento.</p>';
+
+  var top=r.embudo[0][1];
+  bars('funnel',r.embudo,function(x){return fmt(x[1])+' <span class="muted">('+pct(x[1],top)+')</span>';});
+
+  $('noel-sub').textContent='En el periodo hubo '+fmt(k.sinElegir)+' visitas sin pedir combinaciones de '+fmt(k.sesiones)+' en total. Aquí las 60 más recientes.';
+  $('noel').innerHTML=r.sinElegir.length?r.sinElegir.map(function(s){return '<tr><td>'+when(s.fecha)+'</td><td>'+esc(s.quien)+'</td><td class="r num">'+dur(s.seg)+'</td><td><span class="pill warn">'+esc(s.nota)+'</span></td><td class="small">'+esc(s.pantallas)+'</td><td>'+esc(s.src)+'</td><td>'+esc(s.dev)+'</td></tr>';}).join(''):'<tr><td colspan="7" class="empty">Nadie se fue sin elegir. ¡Bien!</td></tr>';
+
+  $('dur-sub').textContent='Promedio '+dur(k.segPromedio)+' · tiempo típico (mediana) '+dur(k.segMediana)+'. Solo cuenta el tiempo con la app a la vista.';
+  bars('dur',r.duracion);
+
+  var g=r.regreso.grupos, row=function(lab,a){return '<div class="row"><span>'+lab+' <span class="muted small">('+fmt(a[0])+' personas)</span></span><b>'+pct(a[1],a[0])+' regresó</b></div>';};
+  $('ret').innerHTML=row('Pidieron números en su primera visita',g.gen)+row('No pidieron números',g.nogen)+row('Entraron con su cuenta',g.cuenta)+row('Se quedaron sin cuenta',g.anon)+row('Usan la app instalada',g.instalada)+row('Usan el navegador',g.web)+
+    '<p class="small muted" style="margin:4px 0 0">'+fmt(r.regreso.enDiaDeSorteo)+' de '+fmt(r.regreso.total)+' regresos ('+pct(r.regreso.enDiaDeSorteo,r.regreso.total)+') fueron en día de sorteo.</p>';
+  cols('retday',r.regreso.porDia);
+  $('retsrc').innerHTML=r.regreso.origen.length?r.regreso.origen.map(function(o){return '<tr><td>'+esc(o[0])+'</td><td class="r num">'+fmt(o[1])+'</td><td class="r num">'+fmt(o[2])+'</td><td class="r num">'+pct(o[2],o[1])+'</td></tr>';}).join(''):'<tr><td colspan="4" class="empty">Sin datos todavía.</td></tr>';
+
+  cols('days',r.porDia.map(function(d,i,a){var p=d[0].split('-');return [d[0],d[1],(a.length>10&&i%3)?'':p[2]+'/'+p[1]];}));
+  cols('hours',r.horas.map(function(v,h){return [h+':00',v,h%3?'':h];}));
+  bars('screens',r.pantallas); bars('methods',r.metodos.map(function(m){var n={smart:'Azar inteligente',random:'Azar puro',hot:'Números frecuentes',cold:'Números atrasados',birth:'Mi fecha de suerte',mix:'NUMAX Mix'};return [n[m[0]]||m[0],m[1]];}));
+  bars('src',r.origen); bars('dev',r.dispositivo);
+
+  $('nopay').innerHTML=r.cuentasSinPedido.length?r.cuentasSinPedido.map(function(u){return '<tr><td>'+esc(u.nombre)+'</td><td>'+esc(u.correo)+'</td><td>'+when(u.registro)+'</td><td>'+when(u.ultimo)+'</td><td class="r num">'+fmt(u.ingresos)+'</td><td>'+(u.mensajes?'<span class="pill ok">sí</span>':'<span class="pill">no</span>')+'</td></tr>';}).join(''):'<tr><td colspan="6" class="empty">Todas las cuentas tienen al menos un pedido.</td></tr>';
+  $('feed').innerHTML=r.feed.map(function(f){return '<tr><td class="num">'+when(f.t)+'</td><td>'+esc(f.quien)+'</td><td>'+esc(f.tipo)+'</td><td class="small">'+esc(f.det)+'</td></tr>';}).join('')||'<tr><td colspan="4" class="empty">Sin movimientos.</td></tr>';
+  $('foot').textContent='Datos de la hoja de Google, '+fmt(r.filasLeidas)+' filas de actividad leídas. Se actualiza solo cada 30 segundos mientras esta página está abierta.';
+}
+async function load(){
+  if(busy)return; busy=true; $('dot').className='dot'; $('live-t').textContent='Actualizando…';
+  var r=await call('adminStats',{dias:days}); busy=false;
+  if(!r.ok){
+    if(r.code==='session'||r.code==='admin'){logout(r.error);return;}
+    $('live-t').textContent='Error: '+(r.error||'sin respuesta');return;}
+  render(r); $('dot').className='dot on'; $('live-t').textContent='En vivo · '+new Date(r.generado).toLocaleTimeString('es-MX');
+}
+function start(){$('login').hidden=true;$('app').hidden=false;$('live').hidden=false;$('range').hidden=false;$('out').hidden=false;
+  load(); clearInterval(timer); timer=setInterval(function(){if(document.visibilityState==='visible')load();},30000);}
+function logout(msg){clearInterval(timer);localStorage.removeItem(TOK);$('login').hidden=false;$('app').hidden=true;$('live').hidden=true;$('range').hidden=true;$('out').hidden=true;$('err').textContent=msg||'';}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&localStorage.getItem(TOK))load();});
+$('f').addEventListener('submit',async function(e){e.preventDefault();$('err').textContent='Entrando…';
+  var r=await call('login',{correo:$('mail').value.trim().toLowerCase(),password:$('pass').value});
+  if(!r.ok){$('err').textContent=r.error;return;}
+  localStorage.setItem(TOK,r.token);$('pass').value='';$('err').textContent='';start();});
+$('out').addEventListener('click',function(){logout('');});
+$('range').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;days=+b.dataset.d;
+  [].forEach.call($('range').children,function(x){x.setAttribute('aria-pressed',x===b);});load();});
+$('csv').addEventListener('click',function(){if(!last)return;
+  var q=function(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"';};
+  var rows=[['nombre','correo','se_registro','ultima_vez','veces_que_entro','acepta_mensajes']].concat(last.cuentasSinPedido.map(function(u){
+    return [u.nombre,u.correo,new Date(u.registro).toISOString().slice(0,10),new Date(u.ultimo).toISOString().slice(0,10),u.ingresos,u.mensajes?'sí':'no'];}));
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){return r.map(q).join(',');}).join('\n')],{type:'text/csv'}));
+  a.download='numax-cuentas-sin-pedido.csv';a.click();});
+if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(API)){$('err').textContent='Falta la dirección del Apps Script en este archivo.';return;}
+if(localStorage.getItem(TOK))start();
+})();
+</script>
+</body>
+</html>
