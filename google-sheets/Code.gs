@@ -1,6 +1,6 @@
 /**
  * NUMAX · Registro de usuarios y pedidos en Google Sheets (sin costo)
- * JVSys · versión 1.3.0 · diciembre 2026
+ * JVSys · versión 1.4.0 · diciembre 2026
  *
  * Cómo funciona:
  *   - La app NUMAX (numax.jvsys.com.mx) manda los datos a este programa.
@@ -11,6 +11,10 @@
  *     en un sorteo real, el participante gana solicitudes gratis extra (ver PREMIOS).
  *     Los resultados reales se escriben en la pestaña "sorteos" y se revisan desde el
  *     menú NUMAX → Revisar ganadores.
+ *   - Bolsa del próximo sorteo: escribe los montos de Melate, Revancha y Revanchita
+ *     en la pestaña "bolsa" después de cada sorteo. La app la muestra al entrar.
+ *   - Revancha y Revanchita: sus resultados van en las pestañas "sorteos_revancha" y
+ *     "sorteos_revanchita" (mismo formato que "sorteos"); la app los usa en su historial.
  *   - Las contraseñas NUNCA se guardan: solo una huella (hash) con sal.
  *   - El precio lo calcula este programa, no la página, para que nadie lo altere.
  *   - Cobro con Mercado Pago (Checkout Pro). La llave secreta (Access Token) se
@@ -26,7 +30,7 @@
  * tienen nombres de tabla listos para importar.
  */
 
-var VERSION = '1.3.0';
+var VERSION = '1.4.0';
 var FREE = 3;              // solicitudes gratis por participante
 var FREE_PER_REQUEST = 1;  // combinaciones que entrega cada solicitud gratis (cámbialo aquí y en index.html)
 var PACK = 5;           // combinaciones por paquete pagado
@@ -61,6 +65,9 @@ var SHEETS = {
              'num_combinaciones', 'total_mxn', 'estado', 'metodo_pago', 'notas'],
   eventos:  ['fecha', 'correo', 'tipo', 'detalle'],
   sorteos:  ['concurso', 'fecha', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'adicional'],
+  sorteos_revancha:   ['concurso', 'fecha', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'],
+  sorteos_revanchita: ['concurso', 'fecha', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'],
+  bolsa:    ['juego', 'monto_mxn', 'concurso', 'fecha_sorteo'],
   gratificaciones: ['id', 'fecha', 'correo', 'nombre', 'folio', 'concurso', 'fecha_sorteo', 'combinacion',
                     'aciertos', 'premio', 'solicitudes_extra', 'estado', 'notas']
 };
@@ -82,7 +89,14 @@ function setup() {
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
   // Las fechas de "sorteos" se guardan como texto (dd/mm/aaaa) para que no se confundan día y mes.
-  ss.getSheetByName('sorteos').getRange('B:B').setNumberFormat('@');
+  ['sorteos', 'sorteos_revancha', 'sorteos_revanchita'].forEach(function (n) { ss.getSheetByName(n).getRange('B:B').setNumberFormat('@'); });
+  // Pestaña "bolsa": una fila por juego. Tú solo cambias monto, concurso y fecha después de cada sorteo.
+  var bo = ss.getSheetByName('bolsa');
+  bo.getRange('D:D').setNumberFormat('@');
+  if (bo.getLastRow() < 2) {
+    bo.getRange(2, 1, 3, 4).setValues([['Melate', '', '', ''], ['Revancha', '', '', ''], ['Revanchita', '', '', '']]);
+    bo.getRange('B2:B4').setNumberFormat('$#,##0');
+  }
   var def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   Logger.log('Listo: pestañas preparadas.');
@@ -112,7 +126,28 @@ function doGet() {
   return out({ ok: true, servicio: 'NUMAX', version: VERSION, cobro: mpToken() ? 'Mercado Pago' : 'manual' });
 }
 
+// Juego → pestaña de resultados. Revancha y Revanchita se juegan con la misma combinación del Melate,
+// pero tienen su propio sorteo (otros 6 números, sin adicional) y su propia bolsa.
+var JUEGOS = { melate: 'sorteos', revancha: 'sorteos_revancha', revanchita: 'sorteos_revanchita' };
+
 var ACTIONS = {
+  // Bolsa del próximo sorteo (la lee la app al entrar). No necesita sesión.
+  bolsa: function () {
+    var sh = sheet('bolsa');
+    if (!sh || sh.getLastRow() < 2) return { ok: true, bolsa: null };
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), res = {}, concurso = '', fecha = '';
+    sh.getDataRange().getValues().slice(1).forEach(function (r) {
+      var j = String(r[0] || '').trim().toLowerCase();
+      if (!JUEGOS[j]) return;
+      var m = montoMXN(r[1]); if (m) res[j] = m;
+      if (!concurso && parseInt(r[2], 10) > 0) concurso = parseInt(r[2], 10);
+      var ymd = drawYMD(r[3], tz);
+      if (!fecha && ymd) fecha = ('0' + ymd[2]).slice(-2) + '/' + ('0' + ymd[1]).slice(-2) + '/' + ymd[0];
+    });
+    if (!res.melate && !res.revancha && !res.revanchita) return { ok: true, bolsa: null };
+    return { ok: true, bolsa: { melate: res.melate || 0, revancha: res.revancha || 0, revanchita: res.revanchita || 0, concurso: concurso, fecha: fecha } };
+  },
+
   register: function (d) {
     var nombre = clean(d.nombre, 80), correo = clean(d.correo, 120).toLowerCase(), nac = clean(d.fecha_nacimiento, 10);
     if (!nombre) return fail('Escribe tu nombre.');
@@ -242,8 +277,9 @@ var ACTIONS = {
   },
 
   // Resultados reales registrados en la pestaña "sorteos" (información pública, sin sesión).
-  draws: function () {
-    return { ok: true, sorteos: readDraws().map(function (x) { return { c: x.c, f: x.f, n: x.n, a: x.a }; }) };
+  draws: function (d) {
+    var juego = JUEGOS[String(d.juego || 'melate').toLowerCase()] ? String(d.juego || 'melate').toLowerCase() : 'melate';
+    return { ok: true, juego: juego, sorteos: readDraws(JUEGOS[juego]).map(function (x) { return { c: x.c, f: x.f, n: x.n, a: x.a }; }) };
   },
 
   // Apartado "Premios": gratificaciones del participante, reglas y último sorteo registrado.
@@ -451,8 +487,8 @@ function onOpen() {
 
 // Lee la pestaña "sorteos". Acepta las columnas de NUMAX (concurso, fecha, n1..n6, adicional)
 // o las del archivo oficial de la Lotería Nacional (CONCURSO, R1..R6, R7, FECHA).
-function readDraws() {
-  var sh = sheet('sorteos'); if (!sh || sh.getLastRow() < 2) return [];
+function readDraws(name) {
+  var sh = sheet(name || 'sorteos'); if (!sh || sh.getLastRow() < 2) return [];
   var v = sh.getDataRange().getValues(), head = v.shift().map(function (h) { return String(h).trim().toUpperCase(); });
   var col = function (names) { for (var i = 0; i < names.length; i++) { var j = head.indexOf(names[i]); if (j >= 0) return j; } return -1; };
   var iC = col(['CONCURSO']), iF = col(['FECHA']), iA = col(['ADICIONAL', 'R7']);
@@ -472,6 +508,12 @@ function readDraws() {
                t: Date.UTC(ymd[0], ymd[1] - 1, ymd[2] + 1, 3, 0) });
   });
   return out.sort(function (x, y) { return x.c - y.c; });
+}
+// Acepta 32800000, "$32,800,000" o "32.8" (se entiende como millones).
+function montoMXN(v) {
+  var x = typeof v === 'number' ? v : parseFloat(String(v || '').replace(/[^0-9.]/g, ''));
+  if (!(x > 0)) return 0;
+  return Math.round(x < 100000 ? x * 1e6 : x);
 }
 function drawYMD(v, tz) {
   if (v instanceof Date) { var t = Utilities.formatDate(v, tz, 'yyyy-M-d').split('-').map(Number); return t; }

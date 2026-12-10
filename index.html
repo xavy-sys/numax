@@ -60,7 +60,18 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 .mb-balls span:nth-child(2){font-family:var(--f-display);font-size:.75rem;font-weight:600}
 .mb-info{grid-column:1/-1;margin:2px 0 0;font-size:.9rem;color:#1F2937}
 .mb-info b{color:#111827}
-@media (max-width:380px){.mb-title{font-size:2.1rem}.mb-balls span{width:34px;height:34px;font-size:.9rem}}
+.mb-bolsa{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.mb-b{min-width:0;background:#111827;color:#E8CB8A;border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;line-height:1.15}
+.mb-b span{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#C9D1E0;font-weight:600}
+.mb-b b{font-family:var(--f-display);font-weight:800;font-size:1.1rem;color:#E8CB8A}
+.mb-b.main{grid-column:1/-1}
+.mb-b.main b{font-size:1.5rem}
+.mb-note{grid-column:1/-1;margin:2px 0 0;font-size:.8rem;color:#1F2937}
+.mb-note a{color:#111827;font-weight:600}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.games div{border-radius:10px;padding:10px 12px;background:var(--soft);border:1px solid var(--line)}
+.games b{font-family:var(--f-display);display:block}
+@media (max-width:420px){.mb-title{font-size:2.1rem}.mb-balls span{width:34px;height:34px;font-size:.9rem}}
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
@@ -196,6 +207,12 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
       </div>
       <div class="mb-balls" aria-hidden="true"><span>6</span><span>de</span><span>56</span></div>
       <p class="mb-info">Elige 6 números del 1 al 56. Próximo sorteo: <b id="next-draw">miércoles 9:00 PM</b></p>
+      <div class="mb-bolsa" id="bolsa" aria-live="polite" hidden>
+        <div class="mb-b main"><span id="b-title">Bolsa Melate</span><b id="b-melate">—</b></div>
+        <div class="mb-b"><span>Revancha</span><b id="b-revancha">—</b></div>
+        <div class="mb-b"><span>Revanchita</span><b id="b-revanchita">—</b></div>
+      </div>
+      <p class="mb-note" id="b-note">Con la misma combinación también juegas <b>Revancha</b> (+$10) y <b>Revanchita</b> (+$5). Melate solo: $15.</p>
     </div>
   </div>
 </header>
@@ -251,6 +268,8 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
   <div class="datasrc" id="datasrc" role="status">
     <span class="pill warn" id="ds-pill">DATOS DE EJEMPLO</span>
     <span id="ds-text">Cargando…</span>
+    <label class="small" style="display:flex;gap:6px;align-items:center">Sorteo
+      <select id="game"><option value="melate">Melate</option><option value="revancha" disabled>Revancha (pronto)</option><option value="revanchita" disabled>Revanchita (pronto)</option></select></label>
     <label class="btn btn-ghost small" style="padding:6px 10px;margin-left:auto" for="csv">Cargar histórico oficial (CSV)</label>
     <input type="file" id="csv" accept=".csv,text/csv" hidden>
   </div>
@@ -265,6 +284,14 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
       <tbody id="odds"></tbody>
     </table></div>
     <p class="small muted" style="margin-top:8px">Cálculo: combinaciones de aciertos entre los 6 ganadores por combinaciones de fallos entre los 50 restantes, dividido entre 32,468,436. El número adicional cuenta en algunas categorías de premio y no se incluye aquí.</p>
+    <h3>Melate, Revancha y Revanchita</h3>
+    <p>Tu boleto de Melate puede jugar en tres sorteos con <b>la misma combinación</b>. Cada uno saca sus propios 6 números y tiene su propia bolsa.</p>
+    <div class="games">
+      <div><b>Melate · $15</b><span class="small muted">6 números y un adicional. Hay premios desde 2 aciertos.</span></div>
+      <div><b>Revancha · +$10</b><span class="small muted">Segundo sorteo con otros 6 números, sin adicional.</span></div>
+      <div><b>Revanchita · +$5</b><span class="small muted">Tercer sorteo. Solo paga a quien acierta los 6.</span></div>
+    </div>
+    <p class="small muted" style="margin-top:8px">En cada uno la probabilidad de 6 aciertos es la misma: 1 en 32,468,436. Jugar los tres ($30) te da tres oportunidades con tus mismos números, no una mejor. Precios publicados en diciembre de 2026; confírmalos en tu expendio.</p>
     <h3>Los tres pilares de NUMAX</h3>
     <div class="pillar">
       <div><b>01 INTELIGENCIA</b><span class="small muted">Datos reales, frecuencias y pruebas contra el azar.</span></div>
@@ -490,6 +517,8 @@ const fmt=n=>n.toLocaleString('es-MX');
 const pad=n=>String(n).padStart(2,'0');
 let draws=[]; // {c, f:'dd/mm/aaaa', n:[6], a}
 let src='demo';
+const GAMES={melate:'Melate',revancha:'Revancha',revanchita:'Revanchita'};
+let game='melate'; const cache={};
 
 /* ---------- Datos ---------- */
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -528,16 +557,16 @@ function setData(list,kind,label){
   draws=list; src=kind;
   const pill=$('ds-pill');
   if(kind==='demo'){pill.className='pill warn';pill.textContent='DATOS DE EJEMPLO';
-    $('ds-text').textContent='600 sorteos simulados al azar para mostrar cómo funciona. Carga el histórico oficial para ver datos reales.';}
+    $('ds-text').textContent='Melate: 600 sorteos simulados al azar para mostrar cómo funciona. Carga el histórico oficial para ver datos reales.';}
   else{pill.className='pill ok';pill.textContent='DATOS CARGADOS';
-    $('ds-text').textContent=fmt(list.length)+' sorteos de '+label+' (concursos '+list[0].c+' a '+list[list.length-1].c+').';}
+    $('ds-text').textContent=GAMES[game]+': '+fmt(list.length)+' sorteos de '+label+' (concursos '+list[0].c+' a '+list[list.length-1].c+').';}
   renderAll();
 }
 $('csv').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
   const rd=new FileReader(); rd.onload=()=>{const l=parseCSV(String(rd.result));
-    if(l.length<50){$('ds-pill').className='pill bad';$('ds-pill').textContent='ARCHIVO NO VÁLIDO';$('ds-text').textContent='No encontré al menos 50 sorteos con 6 números del 1 al 56 en ese archivo. Revisa que sea el histórico de Melate.';return;}
-    setData(l,'file','tu archivo');}; rd.readAsText(f);
+    if(l.length<50){$('ds-pill').className='pill bad';$('ds-pill').textContent='ARCHIVO NO VÁLIDO';$('ds-text').textContent='No encontré al menos 50 sorteos con 6 números del 1 al 56 en ese archivo. Revisa que sea el histórico de '+GAMES[game]+'.';return;}
+    cache[game]={list:l,kind:'file',label:'tu archivo'};setData(l,'file','tu archivo');}; rd.readAsText(f);
 });
 
 /* ---------- Probabilidades ---------- */
@@ -892,10 +921,38 @@ if(online()){
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
 renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate(); payReturn();
-// En el sitio, si existe melate.csv junto a esta página, se usa automáticamente.
-fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'))
-  // Si la pestaña "sorteos" de tu hoja tiene el histórico oficial (50 sorteos o más), se usa ese.
-  .then(()=>online()?api('draws',{}):null).then(res=>{if(res&&res.ok&&res.sorteos&&res.sorteos.length>=50&&(src==='demo'||res.sorteos.length>=draws.length))setData(res.sorteos,'server','resultados oficiales registrados en NUMAX');}).catch(()=>{});
+// Historial por sorteo: primero el archivo junto a esta página (melate.csv, revancha.csv, revanchita.csv);
+// si la pestaña de tu hoja tiene más sorteos, se usa esa. Revancha y Revanchita se activan cuando hay datos.
+async function loadGame(g){
+  if(g in cache)return cache[g];
+  let d=null;
+  try{const r=await fetch(g+'.csv',{cache:'no-store'});if(r.ok){const l=parseCSV(await r.text());if(l.length>=50)d={list:l,kind:'file',label:'la Lotería Nacional'};}}catch(e){}
+  if(online()){try{const res=await api('draws',{juego:g});
+    if(res&&res.ok&&(res.juego||'melate')===g&&res.sorteos&&res.sorteos.length>=50&&(!d||res.sorteos.length>=d.list.length))d={list:res.sorteos.slice().sort((x,y)=>x.c-y.c),kind:'server',label:'resultados oficiales registrados en NUMAX'};}catch(e){}}
+  return cache[g]=d;
+}
+loadGame('melate').then(d=>{d?setData(d.list,d.kind,d.label):setData(demoData(),'demo');})
+  .then(()=>Promise.all(['revancha','revanchita'].map(g=>loadGame(g).then(d=>{if(d){const o=$('game').querySelector('option[value="'+g+'"]');o.disabled=false;o.textContent=GAMES[g];}}))));
+$('game').addEventListener('change',async e=>{const g=e.target.value,d=await loadGame(g);
+  if(!d){e.target.value=game;return;} game=g;setData(d.list,d.kind,d.label);});
+
+/* ---------- Bolsa del próximo sorteo (la escribes en la pestaña "bolsa" de tu hoja) ---------- */
+const money=x=>x>=1e6?'$'+(x/1e6).toLocaleString('es-MX',{maximumFractionDigits:1})+' millones':'$'+fmt(x);
+function showBolsa(b){
+  const note=$('b-note'), off='Con la misma combinación también juegas <b>Revancha</b> (+$10) y <b>Revanchita</b> (+$5). Melate solo: $15.';
+  if(!b||!b.melate){$('bolsa').hidden=true;note.innerHTML=off+' Consulta la bolsa en <a href="https://www.loterianacional.gob.mx/Melate/Resultados" target="_blank" rel="noopener">loterianacional.gob.mx</a>.';return;}
+  const m=String(b.fecha||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  // El sorteo es a las 9:00 PM hora del centro de México (UTC-6) = 03:00 UTC del día siguiente.
+  if(m&&Date.now()>Date.UTC(+m[3],+m[2]-1,+m[1]+1,3,0)){$('bolsa').hidden=true;
+    note.innerHTML=off+' La bolsa del siguiente sorteo se publica pronto; mientras, consúltala en <a href="https://www.loterianacional.gob.mx/Melate/Resultados" target="_blank" rel="noopener">loterianacional.gob.mx</a>.';return;}
+  $('b-title').textContent='Bolsa Melate'+(b.concurso?' · concurso '+b.concurso:'');
+  $('b-melate').textContent=money(b.melate);
+  $('b-revancha').textContent=b.revancha?money(b.revancha):'—';
+  $('b-revanchita').textContent=b.revanchita?money(b.revanchita):'—';
+  $('bolsa').hidden=false;
+  note.innerHTML='Bolsas estimadas por la Lotería Nacional'+(m?' para el sorteo del '+b.fecha:'')+'. '+off;
+}
+if(online())api('bolsa',{}).then(r=>showBolsa(r&&r.ok?r.bolsa:null)).catch(()=>showBolsa(null));else showBolsa(null);
 })();
 </script>
 
