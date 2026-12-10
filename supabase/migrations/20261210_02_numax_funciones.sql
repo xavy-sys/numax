@@ -104,10 +104,8 @@ begin
   return new;
 end $$;
 
-drop trigger if exists numax_nuevo_usuario on auth.users;
 create trigger numax_nuevo_usuario after insert on auth.users
   for each row execute function numax.nuevo_usuario();
-drop trigger if exists numax_correo_cambiado on auth.users;
 create trigger numax_correo_cambiado after update of email on auth.users
   for each row when (old.email is distinct from new.email) execute function numax.correo_cambiado();
 
