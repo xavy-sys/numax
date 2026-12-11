@@ -14,11 +14,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <!-- =====================================================================
-     PASO 6 DE LA GUÍA: pega entre las comillas la dirección de tu
-     Apps Script (termina en /exec). Si la dejas vacía, la app funciona
-     solo como prototipo y no guarda nada en tu hoja de Google.
+     Conexión con Supabase (proyecto NUMAX). La llave "publishable" es
+     pública a propósito: solo permite lo que las funciones numax_* de la
+     base de datos dejan hacer. NUNCA pongas aquí la llave secreta.
+     Si url queda vacío, la app funciona solo como prototipo local.
      ===================================================================== -->
-<script>window.NUMAX_API_URL = "https://script.google.com/macros/s/AKfycbwFPhpYolPZReXtuNX2iB_6s_XoppYeOC1piRiJ1nvRKyavRU1JpuBadKUUg5OAE2WE/exec";</script>
+<script>window.NUMAX_SUPABASE = { url: "https://turwogjmjtoxnfsoeevm.supabase.co", key: "sb_publishable_T7SxtYdII4ePPSEec6QMjw_rOZ0Tp2D" };</script>
+<script src="vendor/supabase-2.120.0.js"></script>
 <title>NUMAX Melate</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
@@ -428,7 +430,8 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <p><b>Responsable.</b> JVSys, responsable de NUMAX, trata tus datos personales conforme a la ley mexicana de protección de datos personales en posesión de particulares.</p>
     <p><b>Datos que pedimos.</b> Nombre, correo, fecha de nacimiento (para confirmar que eres mayor de edad), las combinaciones que generas o guardas, tu límite de gasto y la fecha y hora en que entras. También registramos cómo se usa la app (qué pantallas abres, cuánto tiempo la usas, si pides combinaciones y desde qué tipo de aparato entras) para mejorarla; cada navegador recibe un número al azar para saber si regresa. No guardamos tu ubicación ni tu dirección IP.</p>
     <p><b>Para qué los usamos.</b> Para darte acceso, guardar tus jugadas y aciertos, aplicar tu límite de gasto y mejorar la app. Solo si lo aceptas, para enviarte el resumen semanal y ofertas de NUMAX.</p>
-    <p><b>Pagos.</b> Los pagos los procesa Mercado Pago. NUMAX no recibe ni guarda los datos de tu tarjeta; solo guarda el folio, el monto y si el pago se aprobó.</p>
+    <p><b>Dónde se guardan.</b> Tu cuenta y tus pedidos se guardan en la base de datos de NUMAX en Supabase (servidores en Canadá), con acceso restringido: cada persona solo puede ver lo suyo. Tu contraseña se guarda cifrada; nadie en JVSys puede verla.</p>
+    <p><b>Pagos.</b> Los pagos los procesa nuestro proveedor de pagos. NUMAX no recibe ni guarda los datos de tu tarjeta; solo guarda el folio, el monto y si el pago se aprobó.</p>
     <p><b>Lo que no hacemos.</b> No vendemos tus datos. No te enviaremos mensajes que prometan premios ni que te inviten a gastar más de tu límite.</p>
     <p><b>Tus derechos.</b> Puedes pedir acceso, corrección, cancelación u oposición al uso de tus datos (derechos ARCO) y retirar tu consentimiento escribiendo al correo de privacidad de JVSys.</p>
     <p class="small muted">Borrador para revisión de un abogado antes de publicar.</p>
@@ -472,17 +475,65 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
 <script>
 (function(){
 "use strict";
-/* ---------- Servidor (Google Sheets vía Apps Script) ----------
-   Si window.NUMAX_API_URL tiene la dirección de tu Apps Script (termina en /exec),
-   los usuarios y pedidos se guardan en tu hoja de Google. Si está vacía, todo es prototipo local. */
-const API_URL=(window.NUMAX_API_URL||'').trim();
-const online=()=>/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(API_URL);
-async function api(action,data){
-  let r; try{r=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,data,token:store.get('token','')})});}
-  catch(e){return {ok:false,error:'No hay conexión con el servidor de NUMAX. Revisa tu internet e intenta de nuevo.'};}
-  try{const j=await r.json();if(j.code==='session'){forceLogout();}return j;}catch(e){return {ok:false,error:'El servidor de NUMAX respondió algo inesperado. Intenta de nuevo.'};}
+/* ---------- Servidor (Supabase) ----------
+   Cuentas con Supabase Auth. Todo lo demás pasa por las funciones numax_* de la base
+   de datos, que revisan la sesión y las reglas (18+, 3 gratis, paquetes, precio, límite).
+   api(acción, datos) conserva las mismas respuestas que tenía la versión de Google Sheets. */
+const SBC=window.NUMAX_SUPABASE||{};
+const sb=(SBC.url&&SBC.key&&window.supabase)?window.supabase.createClient(SBC.url,SBC.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'numax.auth'}}):null;
+window.numaxSb=sb;
+const online=()=>!!sb;
+const PAY_ONLINE=false; // se activa cuando conectemos el cobro (NexoPay)
+const NET_ERR='No hay conexión con el servidor de NUMAX. Revisa tu internet e intenta de nuevo.';
+function authErr(e){const m=String(e&&e.message||'');
+  if(/already registered|already been registered|exists/i.test(m))return 'Ya existe una cuenta con ese correo. Usa "Entrar".';
+  if(/invalid login|invalid credentials/i.test(m))return 'El correo o la contraseña no coinciden.';
+  if(/not confirmed/i.test(m))return 'Primero confirma tu correo: abre el mensaje que te enviamos y pulsa el enlace.';
+  if(/password/i.test(m)&&/(short|least|weak|characters)/i.test(m))return 'Esa contraseña es muy débil. Usa al menos 8 caracteres, con letras y números.';
+  if(/pwned|leaked|compromised/i.test(m))return 'Esa contraseña aparece en filtraciones conocidas. Elige otra distinta.';
+  if(/rate limit|too many/i.test(m))return 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
+  if(/database error/i.test(m))return 'No pudimos crear tu cuenta. Revisa tu fecha de nacimiento (solo mayores de 18) y que aceptaste el aviso de privacidad.';
+  if(/fetch|network/i.test(m))return NET_ERR;
+  return 'No pudimos completar el acceso. Intenta de nuevo en un momento.';}
+async function rpc(fn,args){
+  let r; try{r=await sb.rpc(fn,args||{});}catch(e){return {ok:false,error:NET_ERR};}
+  if(r.error){const m=String(r.error.message||''), c=String(r.error.code||'');
+    if(/jwt|token/i.test(m)||c==='PGRST301'||c==='42501'){forceLogout();return {ok:false,error:'Tu sesión terminó. Vuelve a entrar.',code:'session'};}
+    return {ok:false,error:/fetch|network/i.test(m)?NET_ERR:'El servidor de NUMAX no pudo responder. Intenta de nuevo.'};}
+  const j=r.data||{ok:false,error:'Respuesta vacía del servidor.'};
+  if(j.code==='session')forceLogout();
+  return j;
 }
-function forceLogout(){store.set('token','');store.set('session',null);user=null;gate();}
+async function api(action,data){
+  data=data||{};
+  if(action==='register'){
+    let r; try{r=await sb.auth.signUp({email:data.correo,password:data.password,options:{emailRedirectTo:location.origin+location.pathname,
+      data:{nombre:data.nombre,fecha_nacimiento:data.fecha_nacimiento,acepta_privacidad:data.acepta_privacidad===true,acepta_mensajes:data.acepta_mensajes===true}}});}
+    catch(e){return {ok:false,error:NET_ERR};}
+    if(r.error)return {ok:false,error:authErr(r.error)};
+    if(!r.data.session){
+      // Si el correo ya existía, Supabase no lo dice por seguridad: responde sin "identities".
+      if(r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length)return {ok:false,error:'Ya existe una cuenta con ese correo. Usa "Entrar".'};
+      return {ok:false,error:'¡Listo! Te enviamos un correo para confirmar tu cuenta. Ábrelo, pulsa el enlace y después entra con tu correo y contraseña.'};}
+    const j=await rpc('numax_ingreso'); return j.ok?{ok:true,token:'sb',user:j.user}:j;
+  }
+  if(action==='login'){
+    let r; try{r=await sb.auth.signInWithPassword({email:data.correo,password:data.password});}catch(e){return {ok:false,error:NET_ERR};}
+    if(r.error)return {ok:false,error:authErr(r.error)};
+    const j=await rpc('numax_ingreso'); return j.ok?{ok:true,token:'sb',user:j.user}:j;
+  }
+  if(action==='prefs')return rpc('numax_preferencias',{p_acepta_mensajes:typeof data.acepta_mensajes==='boolean'?data.acepta_mensajes:null,p_limite_mensual:data.limite_mensual===undefined?null:data.limite_mensual});
+  if(action==='free')return rpc('numax_gratis',{p_combinaciones:data.combinaciones,p_metodo:data.metodo||''});
+  if(action==='order')return rpc('numax_pedido',{p_combinaciones:data.combinaciones,p_metodo:data.metodo||''});
+  if(action==='myOrders')return rpc('numax_mis_pedidos');
+  if(action==='myRewards')return rpc('numax_mis_premios');
+  if(action==='draws')return rpc('numax_sorteos',{p_juego:data.juego||'melate'});
+  if(action==='bolsa')return rpc('numax_bolsa');
+  if(action==='checkPay'){const j=await rpc('numax_mis_pedidos');if(!j.ok)return j;const p=(j.pedidos||[]).find(x=>x.folio===data.folio);return p?{ok:true,folio:p.folio,estado:p.estado}:{ok:false,error:'No encontré ese pedido.'};}
+  if(action==='payLink')return {ok:false,error:'El pago en línea se activa muy pronto. Tu pedido quedó guardado con su folio y te avisaremos para pagarlo.'};
+  return {ok:false,error:'Acción desconocida.'};
+}
+function forceLogout(){store.set('token','');store.set('session',null);user=null;if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});gate();}
 const N=56,K=6,TOTAL=32468436;
 const $=id=>document.getElementById(id);
 const C=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r);};
@@ -813,7 +864,7 @@ $('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('
   if(!u[mail]||u[mail].pass!==await hash($('l-pass').value)) return $('l-err').textContent='El correo o la contraseña no coinciden.';
   $('l-err').textContent='';signIn(mail);});
 $('a-demo').addEventListener('click',async()=>{const mail='demo@numax.mx',u=users();if(!u[mail]){u[mail]={name:'Usuario de ejemplo',birth:'1990-07-14',pass:await hash('numax2026'),news:true,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);}signIn(mail);});
-$('logout').addEventListener('click',()=>{logEvent('logout');user=null;store.set('session',null);store.set('token','');location.hash='';gate();});
+$('logout').addEventListener('click',()=>{logEvent('logout');user=null;store.set('session',null);store.set('token','');if(sb)sb.auth.signOut().catch(()=>{});location.hash='';gate();});
 $('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-news').checked;saveUsers(u);if(online())api('prefs',{acepta_mensajes:$('c-news').checked});});
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
 function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
@@ -843,7 +894,7 @@ async function renderServerOrders(){
   if(res.user){cacheServerUser(res.user);renderPlan();}
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
   $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
-    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.</span>'+(p.estado==='pendiente de pago'?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con Mercado Pago</button>':''))+
+    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.'+(PAY_ONLINE?'':' El pago en línea se activa muy pronto; te avisaremos.')+'</span>'+(p.estado==='pendiente de pago'&&PAY_ONLINE?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con Mercado Pago</button>':''))+
     String(p.combinaciones||'').split(' | ').filter(Boolean).map(c=>'<span class="balls">'+c.split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span>').join('')+'</div>').join(''):'<p class="small muted">Todavía no tienes pedidos. Ve al Generador para hacer el primero.</p>';
 }
 function renderAccount(){
@@ -886,12 +937,19 @@ $('h-q').addEventListener('input',renderHist); $('x-win').addEventListener('chan
 function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige un método y pulsa el botón dorado. Cada combinación viene con su explicación.</p>';}
 if(online()){
   $('a-demo').hidden=true;
-  $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Nunca guardamos tu contraseña, solo una huella cifrada.';
-  $('b-note').innerHTML='El pago se hace en Mercado Pago (tarjeta, OXXO o saldo). Cada pedido queda registrado con un folio. Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
-  $('foot-txt').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar. Pagos procesados por Mercado Pago.';
+  $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Tu contraseña se guarda cifrada: nadie puede verla, ni nosotros.';
+  $('b-note').innerHTML='Cada pedido queda registrado con un folio. '+(PAY_ONLINE?'':'El pago en línea se activa muy pronto. ')+'Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  $('foot-txt').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar.';
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
-renderOdds(); user=store.get('session',null); if(online()&&!store.get('token','')) user=null; gate(); payReturn();
+renderOdds(); user=store.get('session',null); if(online()&&store.get('token','')!=='sb') user=null; gate();
+// La sesión de verdad la guarda Supabase. Si no hay sesión (o era de la hoja de Google), se pide entrar de nuevo.
+if(online()){sb.auth.getSession().then(({data})=>{const ss=data&&data.session;
+  window.NUMAX_ACCESS_TOKEN=ss?ss.access_token:'';
+  if(user&&(!ss||String(ss.user.email||'').toLowerCase()!==user)){forceLogout();return;}
+  payReturn();}).catch(()=>{});
+  sb.auth.onAuthStateChange((ev,ss)=>{window.NUMAX_ACCESS_TOKEN=ss?ss.access_token:'';});}
+else payReturn();
 // En el sitio, si existe melate.csv junto a esta página, se usa automáticamente.
 fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text();}).then(t=>{const l=parseCSV(t);if(l.length<50)throw 0;setData(l,'file','la Lotería Nacional');}).catch(()=>setData(demoData(),'demo'))
   // Si la pestaña "sorteos" de tu hoja tiene el histórico oficial (50 sorteos o más), se usa ese.
@@ -901,17 +959,17 @@ fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()
 
 <script>
 /* ---------- Estadísticas de uso para el panel de JVSys (panel.html) ----------
-   Bloque independiente: no cambia nada de la app. Anota en la hoja "actividad"
+   Bloque independiente: no cambia nada de la app. Anota en la tabla "actividad" de Supabase
    qué pantallas se abren, si se piden combinaciones y cuánto tiempo se usa la app.
-   No guarda IP, ubicación ni contraseñas. Solo funciona con la hoja de Google conectada. */
+   No guarda IP, ubicación ni contraseñas. Solo funciona con Supabase conectado. */
 (function(){
-  var API=(window.NUMAX_API_URL||'').trim();
-  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(API))return;
+  var SBC=window.NUMAX_SUPABASE||{};
+  if(!SBC.url||!SBC.key)return;
+  var API=SBC.url.replace(/\/$/,'')+'/rest/v1/rpc/numax_actividad';
   var LS=window.localStorage, SS=window.sessionStorage, now=function(){return Date.now();};
   function get(s,k){try{return s.getItem('numax.t.'+k);}catch(e){return null;}}
   function put(s,k,v){try{s.setItem('numax.t.'+k,String(v));}catch(e){}}
   function rid(){return 'x'+now().toString(36)+Math.random().toString(36).slice(2,10);}
-  function token(){try{return JSON.parse(LS.getItem('numax.token')||'""')||'';}catch(e){return '';}}
   var ua=navigator.userAgent;
   var dev=(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)?'app instalada':/iPad|Tablet/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'tableta':/Mobi|Android|iPhone/.test(ua)?'celular':'escritorio';
   var q=new URLSearchParams(location.search), src=q.get('utm_source')||q.get('ref')||'';
@@ -921,12 +979,13 @@ fetch('melate.csv',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()
   var vid=get(LS,'vid'); if(!vid){vid=rid();put(LS,'vid',vid);}
   var queue=[], sid, active=0, lastTick=now(), lastSent=-1, screen='';
   function push(k,d){queue.push({t:now(),k:k,d:d==null?'':String(d)});}
-  function body(){return JSON.stringify({action:'track',token:token(),data:{v:vid,s:sid,dev:dev,src:src,ev:queue.splice(0,40)}});}
+  function body(){return JSON.stringify({p:{v:vid,s:sid,dev:dev,src:src,ev:queue.splice(0,40)}});}
   function flush(beacon){
     if(!queue.length)return;
     var b=body();
-    if(beacon&&navigator.sendBeacon&&navigator.sendBeacon(API,new Blob([b],{type:'text/plain'})))return;
-    try{fetch(API,{method:'POST',body:b,keepalive:true}).catch(function(){});}catch(e){}
+    var h={'Content-Type':'application/json',apikey:SBC.key};
+    if(window.NUMAX_ACCESS_TOKEN)h.Authorization='Bearer '+window.NUMAX_ACCESS_TOKEN;
+    try{fetch(API,{method:'POST',headers:h,body:b,keepalive:true}).catch(function(){});}catch(e){}
   }
   var soon=0; function flushSoon(){clearTimeout(soon);soon=setTimeout(flush,1500);}
   function startSession(){
