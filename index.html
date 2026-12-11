@@ -167,7 +167,7 @@ input[type=number]{width:8em}
 .plays{display:grid;gap:8px}
 .play{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
 a{color:var(--gold-ink)}
-footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
+footer{font-size:.78rem;color:var(--muted);padding-bottom:84px}
 .legal-strip{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.8rem;font-weight:600;color:var(--ink);background:var(--warn-bg);border-left:4px solid var(--gold);border-radius:8px;padding:8px 12px;margin:0 0 8px}
 .legal-strip a{color:var(--gold-ink);font-weight:700}
 .legal-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#111827;border:1px solid #C49A45;border-radius:12px;padding:14px 16px;margin:0 0 14px}
@@ -176,6 +176,69 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
 .legal-text p{margin:0 0 10px}
 .legal-text h3{margin:16px 0 6px}
 @media (prefers-reduced-motion:no-preference){.sug,.ball{animation:fade .3s ease-out both}@keyframes fade{from{opacity:.2;transform:translateY(3px)}to{opacity:1;transform:none}}}
+/* ---------- Generador guiado (menú con paso siguiente, avisos plegables, tómbola, favoritas, Revancha) ---------- */
+.tab.tab-go{background:linear-gradient(180deg,#E2C07A,#C49A45);color:#22180A;order:-1;display:inline-flex;gap:6px;align-items:center}
+.tab.tab-go[aria-current="page"]{background:#111827;color:#E8CB8A;outline:2px solid var(--gold)}
+.tab.tab-go .dot{width:8px;height:8px;border-radius:50%;background:#B42318;display:none}
+.tab.tab-go.new .dot{display:inline-block}
+@media (prefers-reduced-motion:no-preference){.tab.tab-go.new:not([aria-current]){animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(196,154,69,.55)}50%{box-shadow:0 0 0 7px rgba(196,154,69,0)}}}
+.tab.tab-more{display:none}
+.tabs .tab.sec{color:var(--muted);font-weight:500}
+.next{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#111827;color:#F3F4F6;border:1.5px solid var(--gold);border-radius:12px;padding:12px 14px;margin:12px 0 0}
+.next b{color:#E8CB8A;font-family:var(--f-display)}
+.next .small{color:#C9D1E0}
+.next a.btn{text-decoration:none}
+#go-fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:15;box-shadow:0 8px 24px rgba(0,0,0,.3);border-radius:99px;padding:12px 18px;text-decoration:none;display:inline-flex;gap:8px;align-items:center}
+#go-fab[hidden]{display:none}
+.steps{display:flex;gap:6px;margin:8px 0 4px;flex-wrap:wrap;padding:0;list-style:none}
+.steps li{display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted);padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);background:var(--surface)}
+.steps li i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-num);font-size:.72rem;background:var(--soft);border:1px solid var(--line)}
+.steps li.on{color:var(--ink);border-color:var(--gold);font-weight:600}
+.steps li.on i{background:var(--gold);color:#22180A;border-color:var(--gold)}
+.steps li.ok i{background:var(--ok);color:#fff;border-color:var(--ok)}
+details.fold{border:1px solid var(--line);border-radius:10px;padding:0;margin-top:10px;background:var(--surface)}
+details.fold>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:.86rem;display:flex;gap:8px;align-items:baseline}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"Ver más";margin-left:auto;font-size:.76rem;color:var(--gold-ink);font-weight:600;white-space:nowrap}
+details.fold[open]>summary::after{content:"Ocultar"}
+details.fold>.body{padding:0 12px 10px;font-size:.86rem}
+details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-block;padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);font-size:.88rem;font-weight:600;background:var(--surface)}
+.chip input:checked+span{background:#111827;color:#E8CB8A;border-color:#111827}
+.chip input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.mdesc{font-size:.84rem;color:var(--muted);margin:8px 0 0}
+.bigbtn{font-size:1.08rem;padding:15px 22px;border-radius:14px;width:100%;max-width:420px;display:flex;gap:10px;justify-content:center;align-items:center}
+@media (prefers-reduced-motion:no-preference){.btn-gold.bigbtn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(196,154,69,.45)}}
+.sug .acts{grid-column:2;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media (min-width:640px){.sug{grid-template-columns:auto auto 1fr}.sug .acts{grid-column:auto}}
+.icon-btn{font:inherit;font-size:1rem;line-height:1;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:6px 8px;cursor:pointer;min-width:36px}
+.icon-btn[aria-pressed="true"]{background:#111827;color:#E8CB8A;border-color:#111827}
+.sug details.why{font-size:.8rem;color:var(--muted);flex-basis:100%}
+.sug details.why summary{cursor:pointer;color:var(--gold-ink);font-weight:600;font-size:.78rem}
+.sug .balls .ball{width:38px;height:38px;font-size:.98rem}
+.ball.roll{filter:saturate(.3) brightness(1.05)}
+@media (prefers-reduced-motion:no-preference){.ball.land{animation:land .45s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes land{0%{transform:translateY(-14px) scale(.6) rotate(-120deg);opacity:.3}100%{transform:none;opacity:1}}
+  .sug.done{animation:glow 1.2s ease-out}@keyframes glow{0%{box-shadow:0 0 0 0 rgba(196,154,69,.7)}100%{box-shadow:0 0 0 12px rgba(196,154,69,0)}}}
+.offer{margin-top:14px;border:2px solid var(--gold);border-radius:14px;padding:14px;background:var(--soft)}
+.offer h2{font-size:1.15rem;margin:0 0 2px}
+.games-pick{display:grid;gap:8px;margin-top:10px}
+.gp{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);cursor:pointer}
+.gp:has(input:checked){border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.gp input{width:20px;height:20px;accent-color:#C49A45;grid-row:span 2}
+.gp b{font-family:var(--f-display)}
+.gp .pr{font-family:var(--f-num);font-weight:600}
+.gp .bo{grid-column:2/-1;font-size:.8rem;color:var(--muted)}
+.gp .bo strong{color:var(--gold-ink)}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);flex-wrap:wrap}
+.total b{font-family:var(--f-num);font-size:1.3rem;color:var(--gold-ink)}
+.favs{margin-top:14px}
+.favs .fav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.brief{font-size:.78rem;color:var(--muted);margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -254,16 +317,17 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
 </section>
 
 <nav aria-label="Módulos" id="appnav"><div class="wrap tabs" id="tabs">
-  <a class="tab" href="#inicio" data-v="inicio">Probabilidades</a>
-  <a class="tab" href="#historial" data-v="historial">Historial</a>
-  <a class="tab" href="#explorador" data-v="explorador">Explorador</a>
-  <a class="tab" href="#generador" data-v="generador">Generador</a>
-  <a class="tab" href="#evaluacion" data-v="evaluacion">Evaluación</a>
-  <a class="tab" href="#responsable" data-v="responsable">Juego responsable</a>
-  <a class="tab" href="#premios" data-v="premios">Premios</a>
-  <a class="tab" href="#legal" data-v="legal">Aviso legal</a>
+  <a class="tab tab-go" href="#generador" data-v="generador" id="tab-go"><span aria-hidden="true">🎱</span> Generar mis números<i class="dot" aria-hidden="true"></i></a>
   <a class="tab" href="#cuenta" data-v="cuenta">Mi cuenta</a>
+  <a class="tab" href="#premios" data-v="premios">Premios</a>
+  <a class="tab sec" href="#inicio" data-v="inicio">Probabilidades</a>
+  <a class="tab sec" href="#historial" data-v="historial">Historial</a>
+  <a class="tab sec" href="#explorador" data-v="explorador">Explorador</a>
+  <a class="tab sec" href="#evaluacion" data-v="evaluacion">Evaluación</a>
+  <a class="tab sec" href="#responsable" data-v="responsable">Juego responsable</a>
+  <a class="tab sec" href="#legal" data-v="legal">Aviso legal</a>
 </div></nav>
+<a class="btn btn-gold" id="go-fab" href="#generador" hidden><span aria-hidden="true">🎱</span> <span id="go-fab-t">Generar mis números</span></a>
 
 <div class="wrap" id="appmain"><main>
 
@@ -280,6 +344,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
   <section class="card view" data-view="inicio">
     <h1>La probabilidad, sin adornos</h1>
     <p>En Melate se eligen <b>6 números del 1 al 56</b>. Hay <b class="num">32,468,436</b> combinaciones posibles y todas tienen exactamente la misma probabilidad de salir. Ningún análisis cambia eso. NUMAX te ayuda a entender los datos y a elegir con criterio propio.</p>
+    <div class="next" id="next-box"><div><b id="next-t">Siguiente paso: genera tus números</b><div class="small" id="next-s">Te quedan solicitudes gratis. Toma menos de un minuto.</div></div><a class="btn btn-gold" href="#generador" id="next-a">🎱 Generar ahora</a></div>
     <h3>Probabilidad de acertar con una combinación</h3>
     <div class="tbl"><table>
       <thead><tr><th>Aciertos</th><th class="r">Probabilidad</th><th class="r">Equivale a 1 en…</th></tr></thead>
@@ -330,17 +395,25 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
 
   <!-- GENERADOR -->
   <section class="card view" data-view="generador" hidden>
-    <h1>Generador de selecciones</h1>
-    <p class="muted">Tienes 3 solicitudes gratis; cada una te da 1 combinación. Después puedes comprar paquetes de 5, que llenan las 5 casillas de un boleto de Melate.</p>
-    <h3>Método</h3>
-    <div class="methods" id="methods">
-      <label class="method"><input type="radio" name="m" value="mix" checked><div><b>NUMAX Mix</b><span>Combina estadística, probabilidad, tendencia reciente y tu numerología. Tú decides cuánto pesa cada una.</span></div></label>
-      <label class="method"><input type="radio" name="m" value="smart"><div><b>Azar inteligente</b><span>Evita fechas, secuencias y figuras populares. Si ganas, es menos probable compartir la bolsa.</span></div></label>
-      <label class="method"><input type="radio" name="m" value="random"><div><b>Azar puro</b><span>La referencia. Todas las combinaciones por igual.</span></div></label>
-      <label class="method"><input type="radio" name="m" value="hot"><div><b>Números frecuentes</b><span>Prioriza los que más han salido. Revisa su resultado en Evaluación.</span></div></label>
-      <label class="method"><input type="radio" name="m" value="cold"><div><b>Números atrasados</b><span>Prioriza los que menos han salido. Mismo aviso.</span></div></label>
+    <h1>Tus números para Melate</h1>
+    <ol class="steps" id="steps" aria-label="Pasos">
+      <li class="on" data-s="1"><i>1</i>Genera</li>
+      <li data-s="2"><i>2</i>Elige sorteos</li>
+      <li data-s="3"><i>3</i>Juega en tu expendio</li>
+    </ol>
+    <details class="fold" data-fold="intro"><summary><span><b>Cómo funciona:</b> 3 solicitudes gratis, luego paquetes de 5.</span></summary>
+      <div class="body"><p style="margin:0">Tienes 3 solicitudes gratis; cada una te da 1 combinación. Después puedes comprar paquetes de 5, que llenan las 5 casillas de un boleto de Melate. NUMAX te da combinaciones sugeridas: el boleto lo compras en un expendio autorizado de la Lotería Nacional.</p></div></details>
+    <h3>Elige tu estilo</h3>
+    <div class="chips" id="methods" role="radiogroup" aria-label="Método">
+      <label class="chip"><input type="radio" name="m" value="mix" checked><span>✨ NUMAX Mix</span></label>
+      <label class="chip"><input type="radio" name="m" value="smart"><span>🧠 Azar inteligente</span></label>
+      <label class="chip"><input type="radio" name="m" value="random"><span>🎲 Azar puro</span></label>
+      <label class="chip"><input type="radio" name="m" value="hot"><span>🔥 Frecuentes</span></label>
+      <label class="chip"><input type="radio" name="m" value="cold"><span>❄️ Atrasados</span></label>
     </div>
-    <div class="mix" id="g-mix">
+    <p class="mdesc" id="m-desc"></p>
+    <details class="fold" id="g-mix" data-fold="mix"><summary><span><b>Ajusta tu mezcla:</b> estadística, tendencia y tu numerología.</span></summary>
+      <div class="body" style="display:grid;gap:12px">
       <div class="sliders">
         <label class="slider"><b>Estadística</b><output id="w-stat-v"></output><input type="range" id="w-stat" min="0" max="3" step="1" value="2"><small>Cuántas veces ha salido cada número en los últimos 300 sorteos.</small></label>
         <label class="slider"><b>Métodos predictivos</b><output id="w-trend-v"></output><input type="range" id="w-trend" min="0" max="3" step="1" value="1"><small>Tendencia reciente: promedio móvil exponencial que pesa más los últimos sorteos.</small></label>
@@ -349,16 +422,34 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
       <div class="row"><label for="g-name">Nombre completo</label><input type="text" id="g-name" autocomplete="name" placeholder="Como te gusta escribirlo"></div>
       <div class="row"><label for="g-date">Fecha de nacimiento</label><input type="date" id="g-date"></div>
       <div class="numlist" id="g-numlist" aria-live="polite"></div>
-    </div>
-    <div class="row" style="margin-top:12px"><label class="row" style="gap:6px"><input type="checkbox" id="g-bal" checked> Probabilidad: suma típica (133 a 209), balance par/impar y bajos/altos, sin patrones populares</label></div>
-    <div class="honest" style="margin-top:10px"><b>Aviso honesto.</b> Estadística, probabilidad, métodos predictivos y numerología te ayudan a elegir con criterio y con gusto, pero <b>ninguno cambia la probabilidad de ganar</b>: cada combinación tiene 1 en 32,468,436, igual que cualquier otra. Los sorteos no tienen memoria. Puedes comprobarlo en la pestaña Evaluación.</div>
-    <div class="plan-box" style="margin-top:14px;border:1.5px dashed var(--gold);border-radius:12px;padding:12px 14px">
-      <p style="margin:0 0 10px" id="plan-text"></p>
-      <button class="btn btn-gold" id="g-go">Generar combinaciones</button>
-      <p class="small muted" style="margin:10px 0 0" id="b-note">Prototipo: el pago del paquete es simulado y no se cobra nada.</p>
+      </div></details>
+    <div class="row" style="margin-top:10px"><label class="row" style="gap:6px"><input type="checkbox" id="g-bal" checked> Combinaciones equilibradas y sin patrones populares</label></div>
+    <details class="fold honest" data-fold="honest"><summary><span><b>Aviso honesto:</b> toda combinación tiene la misma probabilidad, 1 en 32,468,436.</span></summary>
+      <div class="body">Estadística, probabilidad, métodos predictivos y numerología te ayudan a elegir con criterio y con gusto, pero <b>ninguno cambia la probabilidad de ganar</b>. Los sorteos no tienen memoria. Puedes comprobarlo en la pestaña Evaluación. "Equilibradas" significa suma típica (133 a 209), balance par/impar y bajos/altos, y sin fechas ni secuencias muy jugadas: si ganas, es menos probable compartir la bolsa.</div></details>
+    <div class="plan-box" style="margin-top:14px;border:1.5px dashed var(--gold);border-radius:12px;padding:14px">
+      <button class="btn btn-gold bigbtn" id="g-go">Generar combinaciones</button>
+      <p style="margin:10px 0 0;font-size:.88rem" id="plan-text"></p>
+      <p class="brief" id="g-note">Prototipo: el pago del paquete es simulado y no se cobra nada.</p>
     </div>
     <div id="b-res" hidden></div>
     <div class="sugg" id="g-out" aria-live="polite"></div>
+    <div class="offer" id="g-offer" hidden>
+      <h2>Paso 2 · ¿En cuántos sorteos juegas tus números?</h2>
+      <p class="small muted" style="margin:0">Con la misma combinación puedes entrar a 3 sorteos distintos, cada uno con su propia bolsa.</p>
+      <div class="games-pick">
+        <label class="gp"><input type="checkbox" checked disabled><b>Melate</b><span class="pr">$15</span><span class="bo">Bolsa <strong id="o-melate">por publicar</strong></span></label>
+        <label class="gp"><input type="checkbox" id="o-rev"><b>Revancha</b><span class="pr">+$10</span><span class="bo">Bolsa <strong id="o-revancha">por publicar</strong> · otro sorteo con tus mismos números</span></label>
+        <label class="gp"><input type="checkbox" id="o-revta"><b>Revanchita</b><span class="pr">+$5</span><span class="bo">Bolsa <strong id="o-revanchita">por publicar</strong> · se juega junto con Revancha</span></label>
+      </div>
+      <div class="total"><span id="o-desc">1 combinación × $15</span><b id="o-total">$15</b></div>
+      <details class="fold" data-fold="offer"><summary><span>Más sorteos = más oportunidades con tus números, no una mejor.</span></summary>
+        <div class="body">En cada sorteo la probabilidad de 6 aciertos es 1 en 32,468,436. Jugar Revancha y Revanchita te da hasta 3 sorteos distintos con la misma combinación. Precios publicados en diciembre de 2026; confírmalos en tu expendio. Juega solo lo que tengas presupuestado (ver Juego responsable).</div></details>
+      <h2 style="margin-top:14px">Paso 3 · Llévalos a tu expendio</h2>
+      <p class="small muted" style="margin:0 0 8px" id="o-how">Marca tus 6 números en el boleto de Melate.</p>
+      <button class="btn btn-navy" id="o-copy">📋 Copiar mi jugada</button>
+      <p class="brief">NUMAX no vende boletos: el boleto oficial lo compras en un expendio autorizado de la Lotería Nacional.</p>
+    </div>
+    <div class="favs" id="g-favs" hidden></div>
   </section>
 
   <!-- EVALUACIÓN -->
@@ -758,23 +849,81 @@ function curUser(){return typeof users==='function'&&user?users()[user]:null;}
 function unlimited(){const u=curUser();return !!(u&&u.unlimited);}
 function freeLeft(){const u=curUser();if(!u)return 0;if(u.unlimited)return PACK;return u.server?(u.freeLeft==null?FREE:u.freeLeft):Math.max(0,FREE-(u.freeUsed||0));}
 function renderPlan(){const f=freeLeft(), b=$('g-go');
-  if(unlimited()){b.textContent='Generar 5 combinaciones';b.className='btn btn-gold';$('plan-text').innerHTML='<b>Tu cuenta tiene acceso ilimitado.</b> Genera las combinaciones que quieras, sin costo.';return;}
+  if(unlimited()){b.textContent='🎱 ¡Generar mis 5 combinaciones!';b.className='btn btn-gold';$('plan-text').innerHTML='<b>Tu cuenta tiene acceso ilimitado.</b> Genera las combinaciones que quieras, sin costo.';updateNav();return;}
   const one=FREE_PER_REQUEST===1, u=curUser(), extra=u&&u.bonus?u.bonus:0;
-  b.textContent=f>0?'Pedir '+(one?'1 combinación gratis':FREE_PER_REQUEST+' combinaciones gratis'):'Comprar paquete de 5 combinaciones · $'+PACK_PRICE;
+  b.textContent=f>0?'🎱 ¡Generar '+(one?'mi combinación gratis!':FREE_PER_REQUEST+' combinaciones gratis!'):'Comprar paquete de 5 combinaciones · $'+PACK_PRICE;
   b.className='btn '+(f>0?'btn-gold':'btn-navy');
-  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.':'Ya usaste tus solicitudes gratis. Cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';}
+  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>.':'Ya usaste tus solicitudes gratis. Cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b>. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';updateNav();}
 function method(){return document.querySelector('input[name=m]:checked').value;}
 const SRC_NAME={stat:'Estadística',trend:'Tendencia',num:'Numerología',az:'Al azar'}, SRC_CLS={stat:'',trend:' tr',num:' me',az:' az'};
 function mixWhy(c){const g={};c.src.forEach(s=>(g[s.k]=g[s.k]||[]).push(s.txt));
   return ['num','stat','trend','az'].filter(k=>g[k]).map(k=>SRC_NAME[k]+': '+g[k].join(', ')).join('. ')+'.';}
+const METHOD_DESC={mix:'Mezcla estadística, tendencia reciente y tus números de numerología. Ajústala abajo a tu gusto.',smart:'Al azar, pero evita fechas, secuencias y figuras que juega mucha gente: si ganas, es menos probable compartir la bolsa.',random:'Todas las combinaciones por igual. Es la referencia de comparación.',hot:'Prioriza los números que más han salido en los últimos 300 sorteos.',cold:'Prioriza los números que menos han salido en los últimos 300 sorteos.'};
+function renderMethod(){const m=method();$('m-desc').textContent=METHOD_DESC[m];$('g-mix').hidden=m!=='mix';}
+/* Avisos plegables: la primera vez se muestran abiertos; cuando ya se leyeron (se generó o se cerraron) quedan plegados para esa cuenta. */
+const seenKey=k=>'seen.'+(user||'anon')+'.'+k;
+function initFolds(){document.querySelectorAll('details.fold[data-fold]').forEach(d=>{d.open=!store.get(seenKey(d.dataset.fold),false);});}
+function markSeen(keys){keys.forEach(k=>store.set(seenKey(k),true));}
+document.querySelectorAll('details.fold[data-fold]').forEach(d=>d.addEventListener('toggle',()=>{if(!d.open)markSeen([d.dataset.fold]);}));
+/* Favoritas (en este dispositivo, por cuenta) */
+const favKey=()=>'favs.'+(user||'anon');
+const favs=()=>store.get(favKey(),[]);
+const comboTxt=n=>n.map(pad).join(' ');
+function toggleFav(t){let f=favs();f=f.includes(t)?f.filter(x=>x!==t):[t,...f].slice(0,12);store.set(favKey(),f);renderFavs();
+  document.querySelectorAll('[data-fav]').forEach(b=>b.setAttribute('aria-pressed',f.includes(b.dataset.fav)));}
+function renderFavs(){const f=favs(),box=$('g-favs');box.hidden=!f.length;if(!f.length){box.innerHTML='';return;}
+  box.innerHTML='<h3>★ Mis favoritas</h3>'+f.map(t=>'<div class="fav"><span class="balls">'+t.split(' ').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span><button class="icon-btn" data-copy="'+t+'" aria-label="Copiar">📋</button><button class="icon-btn" data-unfav="'+t+'" aria-label="Quitar de favoritas">✕</button></div>').join('');}
+async function copyText(t,btn){try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(_){}a.remove();}
+  if(btn){const o=btn.textContent;btn.textContent='✓ Copiado';setTimeout(()=>{btn.textContent=o;},1400);}}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-fav]');if(f){toggleFav(f.dataset.fav);return;}
+  const u=e.target.closest('[data-unfav]');if(u){toggleFav(u.dataset.unfav);return;}
+  const c=e.target.closest('[data-copy]');if(c)copyText(c.dataset.copy,c);});
+/* Tómbola: las bolitas giran y caen una por una */
+const calm=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function showCombos(list,m){
-  const mixed=m==='mix';
+  const mixed=m==='mix', fv=favs();
   $('g-out').innerHTML=(mixed?'<div class="legend"><span><i class="sw" style="background:#4A5B82"></i>Numerología</span><span><i class="sw" style="background:var(--gold)"></i>Estadística</span><span><i class="sw" style="background:#3E9A6E"></i>Tendencia</span><span><i class="sw" style="background:var(--surface);border:1px solid var(--line)"></i>Al azar</span></div>':'')+
-  list.map((c,i)=>{const e=c.n.filter(x=>x%2===0).length,l=c.n.filter(x=>x<=28).length,p=patterns(c.n),sum=c.n.reduce((a,b)=>a+b,0);
+  list.map((c,i)=>{const e=c.n.filter(x=>x%2===0).length,l=c.n.filter(x=>x<=28).length,p=patterns(c.n),sum=c.n.reduce((a,b)=>a+b,0),t=comboTxt(c.n);
     const cls=n=>{if(mixed&&c.src){const s=c.src.find(x=>x.n===n);return SRC_CLS[s.k];}return c.me.includes(n)?' me':'';};
-    return '<div class="sug"><span class="l">'+'ABCDE'[i]+'</span><span class="balls">'+c.n.map(n=>'<span class="ball'+cls(n)+'">'+pad(n)+'</span>').join('')+'</span><p class="why">'+(mixed&&c.src?mixWhy(c):methodWhy[m])+' Suma '+sum+(sum>=SUM_LO&&sum<=SUM_HI?' (rango típico)':'')+', '+e+' pares y '+(6-e)+' impares, '+l+' bajos y '+(6-l)+' altos'+(p.length?'. Ojo: '+p.join(', '):'')+'. Probabilidad de 6 aciertos: 1 en 32,468,436, igual que cualquier otra.</p></div>';}).join('');
+    return '<div class="sug" data-i="'+i+'"><span class="l">'+'ABCDE'[i]+'</span><span class="balls">'+c.n.map(n=>'<span class="ball roll" data-n="'+pad(n)+'" data-c="'+cls(n)+'">??</span>').join('')+'</span>'+
+      '<span class="acts"><button class="icon-btn" data-fav="'+t+'" aria-pressed="'+fv.includes(t)+'" aria-label="Guardar en favoritas" title="Favorita">★</button><button class="icon-btn" data-copy="'+t+'" aria-label="Copiar números" title="Copiar">📋</button>'+
+      '<details class="why"><summary>¿Por qué estos números?</summary><p style="margin:4px 0 0">'+(mixed&&c.src?mixWhy(c):methodWhy[m])+' Suma '+sum+(sum>=SUM_LO&&sum<=SUM_HI?' (rango típico)':'')+', '+e+' pares y '+(6-e)+' impares, '+l+' bajos y '+(6-l)+' altos'+(p.length?'. Ojo: '+p.join(', '):'')+'. Probabilidad de 6 aciertos: 1 en 32,468,436, igual que cualquier otra.</p></details></span></div>';}).join('');
+  const balls=[...$('g-out').querySelectorAll('.ball.roll')], land=b=>{b.textContent=b.dataset.n;b.className='ball land'+b.dataset.c;};
+  if(calm()){balls.forEach(land);return Promise.resolve();}
+  return new Promise(res=>{let k=0;const spin=setInterval(()=>{balls.slice(k).forEach(b=>{b.textContent=pad(1+Math.floor(Math.random()*N));});},70);
+    const step=()=>{if(k>=balls.length){clearInterval(spin);$('g-out').querySelectorAll('.sug').forEach(x=>x.classList.add('done'));res();return;}
+      land(balls[k]);if(navigator.vibrate)try{navigator.vibrate(12);}catch(e){} k++;setTimeout(step,k%6===0?260:150);};
+    setTimeout(step,500);});
 }
+/* Paso 2 y 3: ofrecer Revancha y Revanchita con la bolsa de cada sorteo */
+let bolsaNow=null, offerN=1;
+function setSteps(n){document.querySelectorAll('#steps li').forEach(li=>{const s=+li.dataset.s;li.className=s<n?'ok':s===n?'on':'';});}
+function renderOffer(){
+  const r=$('o-rev').checked, rt=$('o-revta').checked, each=15+(r?10:0)+(rt?5:0), money2=x=>x>=1e6?'$'+(x/1e6).toLocaleString('es-MX',{maximumFractionDigits:1})+' millones':'$'+fmt(x);
+  const b=bolsaNow||{}; $('o-melate').textContent=b.melate?money2(b.melate):'por publicar';$('o-revancha').textContent=b.revancha?money2(b.revancha):'por publicar';$('o-revanchita').textContent=b.revanchita?money2(b.revanchita):'por publicar';
+  $('o-desc').textContent=offerN+(offerN===1?' combinación':' combinaciones')+' × $'+each+' ('+['Melate'].concat(r?['Revancha']:[],rt?['Revanchita']:[]).join(' + ')+')';
+  $('o-total').textContent='$'+fmt(offerN*each);
+  $('o-how').innerHTML='Marca tus 6 números en el boleto de Melate'+(r||rt?' y también la casilla <b>'+[r?'Revancha':'',rt?'Revanchita':''].filter(Boolean).join('</b> y <b>')+'</b>':'')+'. Total en el expendio: <b>$'+fmt(offerN*each)+'</b>.';
+  store.set('offer',{r,rt});}
+function showOffer(n){offerN=n;const o=store.get('offer',{r:true,rt:true});$('o-rev').checked=!!o.r;$('o-revta').checked=!!o.rt&&!!o.r;renderOffer();$('g-offer').hidden=false;setSteps(2);}
+$('o-rev').addEventListener('change',()=>{if(!$('o-rev').checked)$('o-revta').checked=false;renderOffer();setSteps(3);});
+$('o-revta').addEventListener('change',()=>{if($('o-revta').checked)$('o-rev').checked=true;renderOffer();setSteps(3);});
+$('o-copy').addEventListener('click',()=>{const r=$('o-rev').checked,rt=$('o-revta').checked;
+  copyText('Mi jugada NUMAX para Melate'+(r?' + Revancha':'')+(rt?' + Revanchita':'')+':\n'+combos.map((c,i)=>'ABCDE'[i]+') '+comboTxt(c.n)).join('\n'),$('o-copy'));setSteps(3);});
+/* Menú dinámico: "Generar" resalta como siguiente paso mientras no hayas generado; luego invita a Revancha / Mi cuenta */
+function updateNav(){
+  const done=store.get('gen.'+(user||'anon'),0), f=typeof freeLeft==='function'?freeLeft():0, v=location.hash.slice(1)||'inicio';
+  $('tab-go').classList.toggle('new',!done);
+  $('go-fab').hidden=!user||v==='generador'||v==='legal'||v==='privacidad';
+  $('go-fab-t').textContent=done?'Generar más números':'Generar mis números';
+  $('next-t').textContent=done?'¿Listo para el próximo sorteo?':'Siguiente paso: genera tus números';
+  $('next-s').textContent=unlimited()?'Tu cuenta tiene acceso ilimitado.':f>0?'Te '+(f===1?'queda 1 solicitud gratis':'quedan '+f+' solicitudes gratis')+'. Toma menos de un minuto.':'Paquete de 5 combinaciones: $'+PACK_PRICE+'.';
+  $('next-a').textContent=done?'🎱 Generar más':'🎱 Generar ahora';}
 const NOT_TICKET='Esto es el servicio de combinaciones NUMAX; no es un boleto oficial de Melate. Para participar, registra tus números en un expendio autorizado de la Lotería Nacional.';
+const NOT_TICKET_SHORT='<span class="small">No es un boleto oficial: juégalos en un expendio autorizado.</span>';
+async function afterGen(list,m){combos=list;$('g-offer').hidden=true;markSeen(['intro','mix','honest']);
+  document.querySelectorAll('details.fold[data-fold="intro"],details.fold[data-fold="mix"],details.fold[data-fold="honest"]').forEach(d=>d.open=false);
+  $('b-res').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'});store.set('gen.'+(user||'anon'),1);updateNav();await showCombos(list,m);showOffer(list.length);}
 async function go(){
   const m=method(), f=freeLeft(), box=$('b-res'), btn=$('g-go'); box.hidden=true;
   if(f>0){
@@ -783,8 +932,8 @@ async function go(){
       if(!res.ok){box.hidden=false;box.className='badbox';box.innerHTML='<b>No pudimos entregarte tus combinaciones.</b> '+res.error;return;}
       const u=users();u[user].freeLeft=res.gratis_restantes;u[user].unlimited=!!res.ilimitado;saveUsers(u);ref=res.folio;}
     else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+1;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
-    combos=list; showCombos(list,m);
-    box.hidden=false;box.className='okbox';box.innerHTML='<b>'+(list.length===1?'Tu combinación':'Tus '+list.length+' combinaciones')+(unlimited()?'':' gratis')+'.</b> '+(list.length===1?'Quedó guardada':'Quedaron guardadas')+' en Mi cuenta con el folio <span class="num">'+ref+'</span>. '+NOT_TICKET;
+    box.hidden=false;box.className='okbox';box.innerHTML='<b>🎉 '+(list.length===1?'¡Aquí está tu combinación':'¡Aquí están tus '+list.length+' combinaciones')+(unlimited()?'!':' gratis!')+'</b> Folio <span class="num">'+ref+'</span>, guardado en Mi cuenta. '+NOT_TICKET_SHORT;
+    await afterGen(list,m);
   } else {
     const lim=+$('r-lim').value||0, cost=PACK_PRICE;
     if(!online()&&lim&&spent.v+cost>lim){box.hidden=false;box.className='badbox';box.innerHTML='<b>Esta compra pasa tu límite mensual.</b> Llevas $'+fmt(spent.v)+' de $'+fmt(lim)+'. Puedes cambiar el límite en Juego responsable.';return;}
@@ -797,14 +946,15 @@ async function go(){
         store.set('lastFolio',res.folio); setTimeout(()=>{location.href=res.pay_url;},1200); return;}
       box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. '+(res.aviso||'Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.')+'<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
     } else {
-      spent.v+=cost;store.set('spent',spent);renderLimit();combos=list;showCombos(list,m);
+      spent.v+=cost;store.set('spent',spent);renderLimit();combos=list;
       const ref='NUMAX-'+Date.now().toString(36).toUpperCase();savePlay(ref,['Paquete de 5'],cost);
-      box.hidden=false;box.className='okbox';box.innerHTML='<b>Pago simulado aprobado.</b> Paquete de 5 combinaciones, folio <span class="num">'+ref+'</span>, $'+fmt(cost)+'. No se cobró dinero. '+NOT_TICKET;
+      box.hidden=false;box.className='okbox';box.innerHTML='<b>Pago simulado aprobado.</b> Paquete de 5 combinaciones, folio <span class="num">'+ref+'</span>, $'+fmt(cost)+'. No se cobró dinero. '+NOT_TICKET_SHORT;
+      await afterGen(list,m);
     }
   }
   renderPlan();
 }
-document.querySelectorAll('input[name=m]').forEach(r=>r.addEventListener('change',()=>{$('g-mix').hidden=method()!=='mix';}));
+document.querySelectorAll('input[name=m]').forEach(r=>r.addEventListener('change',renderMethod));
 ['w-stat','w-trend','w-num','g-name','g-date'].forEach(id=>$(id).addEventListener('input',renderMixInfo));
 $('g-go').addEventListener('click',go);
 
@@ -863,7 +1013,7 @@ function gate(){
   $('auth').hidden=on; $('appnav').hidden=!on; $('appmain').hidden=!on; $('who').hidden=!on;
   if(on){$('who-name').textContent=u[user].name.split(' ')[0];
     if(!$('g-name').value)$('g-name').value=u[user].name||''; if(!$('g-date').value&&u[user].birth)$('g-date').value=u[user].birth;
-    renderMixInfo();renderAccount();renderPlan();show();if(location.hash==='#premios')renderPremios();}
+    initFolds();renderFavs();renderMethod();renderMixInfo();renderAccount();renderPlan();show();if(location.hash==='#premios')renderPremios();}
 }
 function authTab(reg){$('a-tab-reg').setAttribute('aria-pressed',reg);$('a-tab-log').setAttribute('aria-pressed',!reg);$('f-reg').hidden=!reg;$('f-log').hidden=reg;}
 $('a-tab-reg').addEventListener('click',()=>authTab(true)); $('a-tab-log').addEventListener('click',()=>authTab(false));
@@ -959,15 +1109,16 @@ async function renderPremios(){
 const views=['inicio','historial','explorador','generador','evaluacion','responsable','premios','cuenta','privacidad','legal'];
 function show(){const h=location.hash.slice(1),v=views.includes(h)?h:'inicio';
   document.querySelectorAll('.view').forEach(s=>s.hidden=s.dataset.view!==v);
-  document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));}
+  document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));
+  if(user)updateNav();}
 window.addEventListener('hashchange',()=>{show();if(location.hash==='#cuenta'&&user)renderAccount();if(location.hash==='#premios'&&user)renderPremios();});
 $('h-q').addEventListener('input',renderHist); $('x-win').addEventListener('change',renderExplorer);
 
-function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige un método y pulsa el botón dorado. Cada combinación viene con su explicación.</p>';}
+function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige tu estilo y pulsa el botón dorado: verás caer tus bolitas una por una.</p>';}
 if(online()){
   $('a-demo').hidden=true;
   $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Tu contraseña se guarda cifrada: nadie puede verla, ni nosotros.';
-  $('b-note').innerHTML='Cada pedido queda registrado con un folio. '+(PAY_ONLINE?'':'El pago en línea se activa muy pronto. ')+'Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  $('g-note').innerHTML='Cada pedido queda registrado con un folio. '+(PAY_ONLINE?'':'El pago en línea se activa muy pronto. ')+'Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
   $('foot-txt').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar.';
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
@@ -997,6 +1148,7 @@ $('game').addEventListener('change',async e=>{const g=e.target.value,d=await loa
 /* ---------- Bolsa del próximo sorteo (la escribes en la tabla numax.bolsa de Supabase) ---------- */
 const money=x=>x>=1e6?'$'+(x/1e6).toLocaleString('es-MX',{maximumFractionDigits:1})+' millones':'$'+fmt(x);
 function showBolsa(b){
+  bolsaNow=null; if(!$('g-offer').hidden)renderOffer();
   const note=$('b-note'), off='Con la misma combinación también juegas <b>Revancha</b> (+$10) y <b>Revanchita</b> (+$5). Melate solo: $15.';
   if(!b||!b.melate){$('bolsa').hidden=true;note.innerHTML=off+' Consulta la bolsa en <a href="https://www.loterianacional.gob.mx/Melate/Resultados" target="_blank" rel="noopener">loterianacional.gob.mx</a>.';return;}
   const m=String(b.fecha||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -1007,7 +1159,7 @@ function showBolsa(b){
   $('b-melate').textContent=money(b.melate);
   $('b-revancha').textContent=b.revancha?money(b.revancha):'—';
   $('b-revanchita').textContent=b.revanchita?money(b.revanchita):'—';
-  $('bolsa').hidden=false;
+  $('bolsa').hidden=false; bolsaNow=b; if(!$('g-offer').hidden)renderOffer();
   note.innerHTML='Bolsas estimadas por la Lotería Nacional'+(m?' para el sorteo del '+b.fecha:'')+'. '+off;
 }
 if(online())api('bolsa',{}).then(r=>showBolsa(r&&r.ok?r.bolsa:null)).catch(()=>showBolsa(null));else showBolsa(null);
