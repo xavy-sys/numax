@@ -228,40 +228,6 @@ En **Code.gs**, al principio:
 
 Los premios son solicitudes gratis de NUMAX, no dinero. Si algún día quieres regalar dinero o productos, consúltalo antes con un abogado: las promociones con premios tienen reglas en México.
 
-## Paso 10. Versión 1.4.0: bolsa al entrar, Revancha y Revanchita
-
-Esta versión agrega:
-- La **bolsa del próximo sorteo** (Melate, Revancha y Revanchita) arriba de la app, en cuanto alguien entra.
-- Las pestañas **sorteos_revancha** y **sorteos_revanchita** para el historial de esos dos sorteos.
-
-### 10.1 Pegar el programa nuevo
-
-1. En Apps Script abre **Code.gs**, selecciona todo (Ctrl+A) y bórralo.
-2. Abre **Code.gs.txt**, copia todo y pégalo. Guarda (disquete).
-3. Elige la función **setup** y pulsa **Ejecutar**. Crea las pestañas **bolsa**, **sorteos_revancha** y **sorteos_revanchita**. No borra nada.
-4. Publica: **Implementar → Gestionar implementaciones → lápiz → Versión: Nueva versión → Implementar**. La URL no cambia.
-5. Abre tu URL `/exec`: debe decir `"version":"1.4.0"`.
-
-### 10.2 Escribir la bolsa (después de cada sorteo)
-
-La pestaña **bolsa** ya trae tres filas. Solo cambias monto, concurso y fecha:
-
-| juego | monto_mxn | concurso | fecha_sorteo |
-|---|---|---|---|
-| Melate | 32800000 | 4303 | 11/12/2026 |
-| Revancha | 23100000 | 4303 | 11/12/2026 |
-| Revanchita | 219500000 | 4303 | 11/12/2026 |
-
-- El monto puede ir completo (32800000) o en millones (32.8).
-- **concurso** y **fecha_sorteo** son los del **próximo** sorteo. Copia los montos de la página oficial de la Lotería Nacional (Melate → Resultados).
-- Si la fecha ya pasó, la app esconde los montos y manda a la página oficial, para no mostrar una bolsa vieja.
-
-### 10.3 Resultados de Revancha y Revanchita
-
-Igual que en el 9.2, pero en las pestañas **sorteos_revancha** y **sorteos_revanchita** (sin columna de adicional). Con 50 sorteos o más, en la app se activa el selector **Sorteo: Revancha / Revanchita** del historial y la estadística.
-
-Los premios de NUMAX (Paso 9) siguen contando solo los aciertos del Melate.
-
 ## Si cambias el programa después
 
 Cada cambio en Code.gs necesita: **Implementar → Gestionar implementaciones → lápiz → Versión: Nueva versión → Implementar**. La URL no cambia.
