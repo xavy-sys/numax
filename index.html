@@ -355,7 +355,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:28px}
     <div class="plan-box" style="margin-top:14px;border:1.5px dashed var(--gold);border-radius:12px;padding:12px 14px">
       <p style="margin:0 0 10px" id="plan-text"></p>
       <button class="btn btn-gold" id="g-go">Generar combinaciones</button>
-      <p class="small muted" style="margin:10px 0 0" id="b-note">Prototipo: el pago del paquete es simulado y no se cobra nada.</p>
+      <p class="small muted" style="margin:10px 0 0" id="g-note">Prototipo: el pago del paquete es simulado y no se cobra nada.</p>
     </div>
     <div id="b-res" hidden></div>
     <div class="sugg" id="g-out" aria-live="polite"></div>
@@ -967,7 +967,7 @@ function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();rende
 if(online()){
   $('a-demo').hidden=true;
   $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Tu contraseña se guarda cifrada: nadie puede verla, ni nosotros.';
-  $('b-note').innerHTML='Cada pedido queda registrado con un folio. '+(PAY_ONLINE?'':'El pago en línea se activa muy pronto. ')+'Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
+  $('g-note').innerHTML='Cada pedido queda registrado con un folio. '+(PAY_ONLINE?'':'El pago en línea se activa muy pronto. ')+'Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
   $('foot-txt').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar.';
   $('c-note').textContent='Tus pedidos registrados en NUMAX.';
 }
