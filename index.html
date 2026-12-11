@@ -601,7 +601,12 @@ const SBC=window.NUMAX_SUPABASE||{};
 const sb=(SBC.url&&SBC.key&&window.supabase)?window.supabase.createClient(SBC.url,SBC.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'numax.auth'}}):null;
 window.numaxSb=sb;
 const online=()=>!!sb;
-const PAY_ONLINE=false; // se activa cuando conectemos el cobro (NexoPay)
+const PAY_ONLINE=true; // cobro con NexoPay (Edge Function numax-pagos). La llave vive en los secretos de Supabase.
+async function pagos(accion,folio){
+  let r; try{r=await sb.functions.invoke('numax-pagos',{body:{accion,folio}});}catch(e){return {ok:false,error:NET_ERR};}
+  if(r.error||!r.data)return {ok:false,error:'No pudimos conectar con NexoPay en este momento. Tu pedido sigue guardado; intenta de nuevo en unos minutos.'};
+  if(r.data.code==='session')forceLogout();
+  return r.data;}
 const NET_ERR='No hay conexión con el servidor de NUMAX. Revisa tu internet e intenta de nuevo.';
 function authErr(e){const m=String(e&&e.message||'');
   if(/already registered|already been registered|exists/i.test(m))return 'Ya existe una cuenta con ese correo. Usa "Entrar".';
@@ -647,8 +652,10 @@ async function api(action,data){
   if(action==='myRewards')return rpc('numax_mis_premios');
   if(action==='draws')return rpc('numax_sorteos',{p_juego:data.juego||'melate'});
   if(action==='bolsa')return rpc('numax_bolsa');
-  if(action==='checkPay'){const j=await rpc('numax_mis_pedidos');if(!j.ok)return j;const p=(j.pedidos||[]).find(x=>x.folio===data.folio);return p?{ok:true,folio:p.folio,estado:p.estado}:{ok:false,error:'No encontré ese pedido.'};}
-  if(action==='payLink')return {ok:false,error:'El pago en línea se activa muy pronto. Tu pedido quedó guardado con su folio y te avisaremos para pagarlo.'};
+  if(action==='checkPay'){const r=await pagos('revisar',data.folio);if(r.ok||r.code==='session')return r;
+    const j=await rpc('numax_mis_pedidos');if(!j.ok)return j;const p=(j.pedidos||[]).find(x=>x.folio===data.folio);return p?{ok:true,folio:p.folio,estado:p.estado}:{ok:false,error:'No encontré ese pedido.'};}
+  if(action==='payLink')return pagos('cobrar',data.folio);
+  if(action==='checkAllPays')return pagos('revisar_todos');
   return {ok:false,error:'Acción desconocida.'};
 }
 function forceLogout(){store.set('token','');store.set('session',null);user=null;if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});gate();}
@@ -942,7 +949,9 @@ async function go(){
       const res=await api('order',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
       $('g-out').innerHTML='';
-      if(res.pay_url){box.className='okbox';box.innerHTML='<b>Pedido '+res.folio+' por $'+fmt(res.total)+'.</b> Te estamos llevando a Mercado Pago para pagar. Si no se abre, <a href="'+res.pay_url+'">pulsa aquí</a>. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se apruebe el pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
+      if(PAY_ONLINE&&!res.pay_url){box.textContent='Pedido '+res.folio+' registrado. Preparando tu pago seguro con NexoPay…';
+        const pl=await api('payLink',{folio:res.folio}); if(pl.ok&&pl.pay_url){res.pay_url=pl.pay_url;res.total=pl.total||res.total;} else if(pl.error)res.aviso=pl.error+' Lo encuentras en Mi cuenta.';}
+      if(res.pay_url){box.className='okbox';box.innerHTML='<b>Pedido '+res.folio+' por $'+fmt(res.total)+'.</b> Te estamos llevando a NexoPay, el pago seguro de JVSys (tarjeta, OXXO o transferencia SPEI). Si no se abre, <a href="'+res.pay_url+'">pulsa aquí</a>. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se apruebe el pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
         store.set('lastFolio',res.folio); setTimeout(()=>{location.href=res.pay_url;},1200); return;}
       box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. '+(res.aviso||'Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.')+'<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
     } else {
@@ -1048,23 +1057,27 @@ $('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-new
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
 function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
   u[user].plays.unshift({ref,t:Date.now(),c:next,games,cost,combos:combos.map(c=>c.n),result:null});saveUsers(u);renderAccount();}
-async function payNow(folio,btn){btn.disabled=true;btn.textContent='Abriendo Mercado Pago…';
+async function payNow(folio,btn){const label=btn.textContent;btn.disabled=true;btn.textContent='Abriendo NexoPay…';
   const res=await api('payLink',{folio});
   if(res.ok&&res.pay_url){store.set('lastFolio',folio);location.href=res.pay_url;return;}
-  btn.disabled=false;btn.textContent='Pagar ahora con Mercado Pago';
+  btn.disabled=false;btn.textContent=label;
   if(res.ok&&res.estado==='pagado'){renderServerOrders();return;}
-  $('c-pay').hidden=false;$('c-pay').className='badbox';$('c-pay').textContent=res.error||'No pudimos abrir Mercado Pago.';}
+  $('c-pay').hidden=false;$('c-pay').className='badbox';$('c-pay').textContent=res.error||'No pudimos abrir NexoPay.';}
 $('c-plays').addEventListener('click',e=>{const b=e.target.closest('.pay-now');if(b)payNow(b.dataset.folio,b);});
-// Al regresar de Mercado Pago llega ?folio=...&pago=ok|pendiente|error
+// Al regresar de NexoPay llega ?folio=...&pago=nexopay
 async function payReturn(){
   const q=new URLSearchParams(location.search), folio=q.get('folio')||q.get('external_reference'), pago=q.get('pago');
-  if(!folio||!pago||!online()||!user)return;
+  if(!online()||!user)return;
+  if(!folio||!pago){ // Revisa en silencio si un pago pendiente (p. ej. OXXO) ya se confirmó.
+    if(PAY_ONLINE)api('checkAllPays').then(r=>{if(r&&r.ok&&r.pagados&&r.pagados.length){const box=$('c-pay');box.hidden=false;box.className='okbox';
+      box.innerHTML='<b>¡Pago confirmado!</b> Ya puedes ver las combinaciones de '+(r.pagados.length===1?'tu pedido <span class="num">'+r.pagados[0]+'</span>':'tus pedidos '+r.pagados.join(', '))+' en Mi cuenta. '+NOT_TICKET;renderServerOrders();}}).catch(()=>{});
+    return;}
   history.replaceState(null,'',location.pathname+'#cuenta'); show();
-  const box=$('c-pay'); box.hidden=false; box.className='note'; box.textContent='Revisando tu pago con Mercado Pago…';
+  const box=$('c-pay'); box.hidden=false; box.className='note'; box.textContent='Revisando tu pago con NexoPay…';
   const res=await api('checkPay',{folio});
   if(res.ok&&res.estado==='pagado'){box.className='okbox';box.innerHTML='<b>¡Pago aprobado!</b> Tus 5 combinaciones del pedido <span class="num">'+folio+'</span> ya están abajo. '+NOT_TICKET;}
   else if(pago==='error'){box.className='badbox';box.innerHTML='<b>El pago no se completó.</b> No se te cobró. Puedes intentarlo otra vez con el botón "Pagar ahora" de tu pedido.';}
-  else{box.className='note';box.innerHTML='<b>Tu pago está en proceso.</b> Si pagaste en efectivo (OXXO u otra tienda) puede tardar unas horas. Tus combinaciones aparecerán aquí cuando Mercado Pago lo apruebe.';}
+  else{box.className='note';box.innerHTML='<b>Tu pago está en proceso.</b> Si pagaste en efectivo (OXXO u otra tienda) puede tardar unas horas. Tus combinaciones aparecerán aquí en cuanto NexoPay lo confirme. Si pagaste con tarjeta y no aparecen, vuelve a abrir Mi cuenta en un minuto.';}
   renderServerOrders();
 }
 async function renderServerOrders(){
@@ -1073,7 +1086,7 @@ async function renderServerOrders(){
   if(res.user){cacheServerUser(res.user);renderPlan();}
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
   $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
-    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.'+(PAY_ONLINE?'':' El pago en línea se activa muy pronto; te avisaremos.')+'</span>'+(p.estado==='pendiente de pago'&&PAY_ONLINE?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con Mercado Pago</button>':''))+
+    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.'+(PAY_ONLINE?'':' El pago en línea se activa muy pronto; te avisaremos.')+'</span>'+(p.estado==='pendiente de pago'&&PAY_ONLINE?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con NexoPay</button>':''))+
     String(p.combinaciones||'').split(' | ').filter(Boolean).map(c=>'<span class="balls">'+c.split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span>').join('')+'</div>').join(''):'<p class="small muted">Todavía no tienes pedidos. Ve al Generador para hacer el primero.</p>';
 }
 function renderAccount(){
@@ -1183,7 +1196,7 @@ if(online())api('bolsa',{}).then(r=>showBolsa(r&&r.ok?r.bolsa:null)).catch(()=>s
   var dev=(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)?'app instalada':/iPad|Tablet/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'tableta':/Mobi|Android|iPhone/.test(ua)?'celular':'escritorio';
   var q=new URLSearchParams(location.search), src=q.get('utm_source')||q.get('ref')||'';
   if(!src&&document.referrer){try{var h=new URL(document.referrer).hostname.replace(/^www\./,'');if(h!==location.hostname)src=h;}catch(e){}}
-  if(!src&&q.get('pago'))src='regreso de Mercado Pago';
+  if(!src&&q.get('pago'))src='regreso de NexoPay';
   src=src||'directo';
   var vid=get(LS,'vid'); if(!vid){vid=rid();put(LS,'vid',vid);}
   var queue=[], sid, active=0, lastTick=now(), lastSent=-1, screen='';

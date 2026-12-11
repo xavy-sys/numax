@@ -31,13 +31,13 @@ Reemplaza a la hoja de Google + Apps Script para cuentas, pedidos, premios, sort
 - `perfiles`: casilla `ilimitado` (antes ILIMITADOS) y `es_admin` (antes ADMINS).
 - `bolsa`: monto, concurso y fecha del próximo sorteo (Melate, Revancha, Revanchita).
 - `sorteos`: agregar el resultado de cada sorteo nuevo (juego, concurso, fecha, n1..n6, adicional).
-- `pedidos`: cambiar `estado` a `pagado` mientras el cobro en línea (NexoPay) no esté conectado.
+- `pedidos`: cambiar `estado` a `pagado` a mano solo si un pago se confirmó fuera de NexoPay.
+- `ajustes.comision_cliente`: quién paga la comisión de NexoPay (ver `GUIA-NEXOPAY.md`).
 
-## Siguiente paso: cobro con NexoPay
+## Cobro con NexoPay
 
-`pedidos` ya tiene `referencia_pago` y `pagado_en`. El cobro irá en una Edge Function con la llave
-secreta guardada en los secretos de Supabase (nunca en `index.html`). En `index.html`,
-`PAY_ONLINE` se cambia a `true` cuando esté listo.
+Edge Function `numax-pagos` (`supabase/functions/numax-pagos/`). Paso a paso, secretos y alta en
+NexoPay: ver `GUIA-NEXOPAY.md`. Un pedido pendiente se puede seguir marcando `pagado` a mano si hace falta.
 
 ## Archivos
 
