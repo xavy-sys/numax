@@ -248,11 +248,23 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
 .buy-steps li::before{content:counter(bs);position:absolute;left:10px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#111827;font-weight:700;font-size:.8rem;display:grid;place-items:center}
 .buy-steps a,.buy-list a{color:var(--gold-ink);font-weight:600}
 .buy-list{margin:0;padding-left:18px;display:grid;gap:5px}
+.pay-loader{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#16213a,#0b1120 70%);color:#f5e6c4;text-align:center;padding:24px}
+.pay-loader[hidden]{display:none}
+.pl-box video{width:min(240px,60vw);height:auto;aspect-ratio:1;border-radius:24px;display:block;margin:0 auto 14px;background:#0b1120;object-fit:cover}
+.pl-box p{margin:6px 0;font-weight:600;font-size:1.05rem}
+.pl-box .pl-small{font-weight:400;font-size:.85rem;color:#cbb88f}
 .g-bolsa{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:linear-gradient(90deg,#111827,#1f2937);color:#f5e6c4;font-size:.95rem}
 .g-bolsa b{color:#e7c77a}
 </style>
 </head>
 <body>
+<div id="pay-loader" class="pay-loader" hidden role="status" aria-live="polite">
+  <div class="pl-box">
+    <video src="loader/numax-loader.mp4" muted loop playsinline preload="none" poster="logo.svg" aria-hidden="true"></video>
+    <p id="pay-loader-msg">Preparando tu pago seguro…</p>
+    <p class="pl-small">Esto puede tardar unos segundos. No cierres ni recargues la página.</p>
+  </div>
+</div>
 
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -931,11 +943,18 @@ const FREE=3, FREE_PER_REQUEST=1, PACK=5, PACK_PRICE=30; // Precio del paquete =
 // Desglose del cobro (precio + comisión de pago = total redondo). Lo calcula NexoPay en el servidor (numax-pagos, accion cotizar).
 let PAY_Q=null, payQAsked=false;
 const payTotal=()=>PAY_Q?PAY_Q.total:PACK_PRICE;
-function payBreakdown(){return PAY_Q&&PAY_Q.comision>0?'Paquete <span class="num">$'+fmt(PAY_Q.precio)+'</span> + comisión de pago <span class="num">$'+fmt(PAY_Q.comision)+'</span> = <b class="num">$'+fmt(PAY_Q.total)+'</b> en total':'<b class="num">$'+fmt(payTotal())+'</b>';}
+const mxn=x=>'$'+fmt(x)+' MXN'; // pesos mexicanos
+function payBreakdown(){return PAY_Q&&PAY_Q.comision>0?'Paquete <span class="num">'+mxn(PAY_Q.precio)+'</span> + comisión de pago <span class="num">'+mxn(PAY_Q.comision)+'</span> = <b class="num">'+mxn(PAY_Q.total)+'</b> en total (pesos mexicanos)':'<b class="num">'+mxn(payTotal())+'</b>';}
+/* Loader mientras se prepara el pago y se abre NexoPay (puede tardar unos segundos). */
+function payLoader(on,msg){const el=$('pay-loader');if(!el)return;const v=el.querySelector('video');
+  if(on){$('pay-loader-msg').textContent=msg||'Preparando tu pago seguro…';el.hidden=false;document.body.style.overflow='hidden';if(v){try{v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}}
+  else{el.hidden=true;document.body.style.overflow='';if(v)v.pause();}}
+window.addEventListener('pageshow',e=>{if(e.persisted)payLoader(false);}); // al volver con el botón Atrás
 function bolsaLine(){let b=null;try{b=bolsaNow;}catch(e){return '';}
   if(!b||!b.melate)return '';
   return '💰 <b>En juego'+(b.fecha?' el '+b.fecha:'')+':</b> Melate <b class="num">'+money(b.melate)+'</b>'+(b.revancha?' · Revancha <b class="num">'+money(b.revancha)+'</b>':'')+(b.revanchita?' · Revanchita <b class="num">'+money(b.revanchita)+'</b>':'');}
 function askQuote(){if(payQAsked||!online()||!user||typeof PAY_ONLINE==='undefined'||!PAY_ONLINE)return;payQAsked=true;
+  const lv=document.querySelector('#pay-loader video');if(lv&&lv.preload!=='auto'){lv.preload='auto';try{lv.load();}catch(e){}}
   api('quote').then(r=>{if(r&&r.ok&&r.total){PAY_Q={precio:+r.precio,comision:+r.comision,total:+r.total};renderPlan();}else payQAsked=false;}).catch(()=>{payQAsked=false;});}
 function curUser(){return typeof users==='function'&&user?users()[user]:null;}
 function unlimited(){const u=curUser();return !!(u&&u.unlimited);}
@@ -944,10 +963,10 @@ function renderPlan(){const f=freeLeft(), b=$('g-go'), gb=$('g-bolsa');
   if(gb){const bl=bolsaLine();gb.innerHTML=bl;gb.hidden=!bl||unlimited();}
   if(unlimited()){b.textContent='🎱 ¡Generar mis 5 combinaciones!';b.className='btn btn-gold';$('plan-text').innerHTML='<b>Tu cuenta tiene acceso ilimitado.</b> Genera las combinaciones que quieras, sin costo.';updateNav();return;}
   const one=FREE_PER_REQUEST===1, u=curUser(), extra=u&&u.bonus?u.bonus:0;
-  b.textContent=f>0?'🎱 ¡Generar '+(one?'mi combinación gratis!':FREE_PER_REQUEST+' combinaciones gratis!'):'Comprar paquete de 5 combinaciones · $'+fmt(payTotal());
+  b.textContent=f>0?'🎱 ¡Generar '+(one?'mi combinación gratis!':FREE_PER_REQUEST+' combinaciones gratis!'):'Comprar paquete de 5 combinaciones · '+mxn(payTotal());
   if(f<=0)askQuote();
   b.className='btn '+(f>0?'btn-gold':'btn-navy');
-  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">$'+PACK_PRICE+'</b> (lo mismo que una jugada de Melate + Revancha + Revanchita) más la comisión de pago.':'Ya usaste tus solicitudes gratis. <b>Paquete de 5 combinaciones:</b> '+payBreakdown()+'. Pagas con tarjeta, OXXO o transferencia SPEI. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';updateNav();}
+  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">'+mxn(PACK_PRICE)+'</b> (lo mismo que una jugada de Melate + Revancha + Revanchita) más la comisión de pago.':'Ya usaste tus solicitudes gratis. <b>Paquete de 5 combinaciones:</b> '+payBreakdown()+'. Pagas con tarjeta, OXXO o transferencia SPEI. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';updateNav();}
 function method(){return document.querySelector('input[name=m]:checked').value;}
 const SRC_NAME={stat:'Estadística',trend:'Tendencia',num:'Numerología',az:'Al azar'}, SRC_CLS={stat:'',trend:' tr',num:' me',az:' az'};
 function mixWhy(c){const g={};c.src.forEach(s=>(g[s.k]=g[s.k]||[]).push(s.txt));
@@ -1038,7 +1057,7 @@ function updateNav(){
   $('go-fab').hidden=!user||v==='generador'||v==='legal'||v==='privacidad';
   $('go-fab-t').textContent=done?'Generar más números':'Generar mis números';
   $('next-t').textContent=done?'¿Listo para el próximo sorteo?':'Siguiente paso: genera tus números';
-  $('next-s').textContent=unlimited()?'Tu cuenta tiene acceso ilimitado.':f>0?'Te '+(f===1?'queda 1 solicitud gratis':'quedan '+f+' solicitudes gratis')+'. Toma menos de un minuto.':'Paquete de 5 combinaciones: $'+fmt(payTotal())+(PAY_Q&&PAY_Q.comision>0?' (incluye comisión de pago)':'')+'.';
+  $('next-s').textContent=unlimited()?'Tu cuenta tiene acceso ilimitado.':f>0?'Te '+(f===1?'queda 1 solicitud gratis':'quedan '+f+' solicitudes gratis')+'. Toma menos de un minuto.':'Paquete de 5 combinaciones: '+mxn(payTotal())+(PAY_Q&&PAY_Q.comision>0?' (incluye comisión de pago)':'')+'.';
   $('next-a').textContent=done?'🎱 Generar más':'🎱 Generar ahora';}
 const NOT_TICKET='Esto es el servicio de combinaciones NUMAX; no es un boleto oficial de Melate. Para participar, registra tus números en un expendio autorizado de la Lotería Nacional.';
 const NOT_TICKET_SHORT='<span class="small">No es un boleto oficial: juégalos en un expendio autorizado.</span>';
@@ -1059,14 +1078,15 @@ async function go(){
     const lim=+$('r-lim').value||0, cost=payTotal();
     if(!online()&&lim&&spent.v+cost>lim){box.hidden=false;box.className='badbox';box.innerHTML='<b>Esta compra pasa tu límite mensual.</b> Llevas $'+fmt(spent.v)+' de $'+fmt(lim)+'. Puedes cambiar el límite en Juego responsable.';return;}
     const list=genList(m,PACK);
-    if(online()){btn.disabled=true;box.hidden=false;box.className='note';box.textContent='Registrando tu pedido…';
+    if(online()){btn.disabled=true;box.hidden=false;box.className='note';box.textContent='Registrando tu pedido…';payLoader(true,'Registrando tu pedido…');
       const res=await api('order',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
-      if(!res.ok){box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
+      if(!res.ok){payLoader(false);box.className='badbox';box.innerHTML='<b>No se registró el pedido.</b> '+res.error;return;}
       $('g-out').innerHTML='';
-      if(PAY_ONLINE&&!res.pay_url){box.textContent='Pedido '+res.folio+' registrado. Preparando tu pago seguro con NexoPay…';
+      if(PAY_ONLINE&&!res.pay_url){box.textContent='Pedido '+res.folio+' registrado. Preparando tu pago seguro con NexoPay…';payLoader(true,'Preparando tu pago seguro con NexoPay…');
         const pl=await api('payLink',{folio:res.folio}); if(pl.ok&&pl.pay_url){res.pay_url=pl.pay_url;res.total=pl.total||res.total;if(pl.comision>0)PAY_Q={precio:+pl.precio,comision:+pl.comision,total:+pl.total};} else if(pl.error)res.aviso=pl.error+' Lo encuentras en Mi cuenta.';}
       if(res.pay_url){box.className='okbox';box.innerHTML='<b>Pedido '+res.folio+':</b> '+payBreakdown()+'.'+(bolsaLine()?'<br>'+bolsaLine():'')+'<br>Te estamos llevando a NexoPay, el pago seguro de JVSys (tarjeta, OXXO o transferencia SPEI). Si no se abre, <a href="'+res.pay_url+'">pulsa aquí</a>. Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se apruebe el pago.<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
-        store.set('lastFolio',res.folio); setTimeout(()=>{location.href=res.pay_url;},3500); return;}
+        store.set('lastFolio',res.folio); payLoader(true,'Abriendo la página de pago… Total: '+mxn(res.total||payTotal())); setTimeout(()=>{location.href=res.pay_url;},2500); return;}
+      payLoader(false);
       box.className='okbox';box.innerHTML='<b>Pedido registrado.</b> Folio <span class="num">'+res.folio+'</span> por $'+fmt(res.total)+'. Estado: '+res.estado+'. '+(res.aviso||'Tus 5 combinaciones aparecerán en Mi cuenta en cuanto se confirme tu pago.')+'<p class="small" style="margin:6px 0 0">'+NOT_TICKET+'</p>';
     } else {
       spent.v+=cost;store.set('spent',spent);renderLimit();combos=list;
@@ -1171,9 +1191,10 @@ $('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-new
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
 function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
   u[user].plays.unshift({ref,t:Date.now(),c:next,games,cost,combos:combos.map(c=>c.n),result:null});saveUsers(u);renderAccount();}
-async function payNow(folio,btn){const label=btn.textContent;btn.disabled=true;btn.textContent='Abriendo NexoPay…';
+async function payNow(folio,btn){const label=btn.textContent;btn.disabled=true;btn.textContent='Abriendo NexoPay…';payLoader(true,'Preparando tu pago seguro con NexoPay…');
   const res=await api('payLink',{folio});
-  if(res.ok&&res.pay_url){store.set('lastFolio',folio);location.href=res.pay_url;return;}
+  if(res.ok&&res.pay_url){store.set('lastFolio',folio);payLoader(true,'Abriendo la página de pago…'+(res.total?' Total: '+mxn(res.total):''));location.href=res.pay_url;return;}
+  payLoader(false);
   btn.disabled=false;btn.textContent=label;
   if(res.ok&&res.estado==='pagado'){renderServerOrders();return;}
   $('c-pay').hidden=false;$('c-pay').className='badbox';$('c-pay').textContent=res.error||'No pudimos abrir NexoPay.';}
@@ -1187,8 +1208,8 @@ async function payReturn(){
       box.innerHTML='<b>¡Pago confirmado!</b> Ya puedes ver las combinaciones de '+(r.pagados.length===1?'tu pedido <span class="num">'+r.pagados[0]+'</span>':'tus pedidos '+r.pagados.join(', '))+' en Mi cuenta. '+NOT_TICKET;renderServerOrders();}}).catch(()=>{});
     return;}
   history.replaceState(null,'',location.pathname+'#cuenta'); show();
-  const box=$('c-pay'); box.hidden=false; box.className='note'; box.textContent='Revisando tu pago con NexoPay…';
-  const res=await api('checkPay',{folio});
+  const box=$('c-pay'); box.hidden=false; box.className='note'; box.textContent='Revisando tu pago con NexoPay…';payLoader(true,'Revisando tu pago con NexoPay…');
+  const res=await api('checkPay',{folio});payLoader(false);
   if(res.ok&&res.estado==='pagado'){box.className='okbox';box.innerHTML='<b>¡Pago aprobado!</b> Tus 5 combinaciones del pedido <span class="num">'+folio+'</span> ya están abajo. '+NOT_TICKET;}
   else if(pago==='error'){box.className='badbox';box.innerHTML='<b>El pago no se completó.</b> No se te cobró. Puedes intentarlo otra vez con el botón "Pagar ahora" de tu pedido.';}
   else{box.className='note';box.innerHTML='<b>Tu pago está en proceso.</b> Si pagaste en efectivo (OXXO u otra tienda) puede tardar unas horas. Tus combinaciones aparecerán aquí en cuanto NexoPay lo confirme. Si pagaste con tarjeta y no aparecen, vuelve a abrir Mi cuenta en un minuto.';}
@@ -1206,7 +1227,7 @@ async function renderServerOrders(){
   $('c-plays').innerHTML=(res.user&&res.user.admin?adminDrawHTML():'')+(js.length?js.map((p,i)=>{
     const paid=p.estado==='pagado'||p.estado==='entregado', cs=p.combinaciones||[], rs=p.resultados||[], done=rs.filter(r=>r.concurso);
     const head='<div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(paid?'ok':'warn')+'">'+p.estado+'</span></div>'+
-      '<span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})+' · '+p.producto+(+p.total?' · $'+fmt(+p.total):'')+'</span>'+
+      '<span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})+' · '+p.producto+(+p.total?' · '+mxn(+p.total):'')+'</span>'+
       '<span class="small"><b>'+gamesTxt(p.sorteos||['melate'])+'</b> · sorteo del '+p.sorteo_fecha+(paid&&done.length<rs.length?' <span class="pill warn">'+(done.length?'falta '+rs.filter(r=>!r.concurso).map(r=>GAMES[r.juego]).join(' y '):'pendiente de resultado')+'</span>':'')+'</span>';
     if(!paid)return '<div class="play">'+head+'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.'+(PAY_ONLINE?'':' El pago en línea se activa muy pronto; te avisaremos.')+'</span>'+(p.estado==='pendiente de pago'&&PAY_ONLINE?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con NexoPay</button>':'')+'</div>';
     const res1=done.map(r=>'<div class="small">'+GAMES[r.juego]+' · concurso <b class="num">'+r.concurso+'</b>: '+ballsHTML(r.n)+(r.a?' adicional '+ballsHTML([r.a],'add'):'')+'</div>').join('');
