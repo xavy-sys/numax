@@ -76,15 +76,16 @@ async function quoteMinor(merchantMinor: number): Promise<number> {
   return Number(q.customer_total.minor_units);
 }
 
-// NUMAX absorbe la comisión: busca el mayor monto para NUMAX cuyo total para el cliente
-// no pase del precio publicado. Pocas consultas (la cotización es creciente).
+// Busca (búsqueda binaria) el mayor monto para NUMAX cuyo total para el cliente no pase de
+// totalMinor. La cotización de NexoPay crece con el monto. Unas 12 consultas como máximo.
 async function merchantForCustomerTotal(totalMinor: number): Promise<number> {
-  const q0 = await quoteMinor(totalMinor);
-  let m = Math.max(1000, Math.floor((totalMinor * totalMinor) / q0));
-  for (let i = 0; i < 12 && m > 1000 && (await quoteMinor(m)) > totalMinor; i++) m -= 1 + Math.floor((m * 0.01));
-  for (let i = 0; i < 12 && (await quoteMinor(m + 1)) <= totalMinor; i++) m += 1;
-  if (m < 1000 || (await quoteMinor(m)) > totalMinor) throw new NexoError("amount_out_of_range", "El precio es muy bajo para cobrar con NexoPay");
-  return m;
+  let lo = 1000, hi = totalMinor; // NexoPay cobra mínimo $10
+  if ((await quoteMinor(lo)) > totalMinor) throw new NexoError("amount_out_of_range", "El precio es muy bajo para cobrar con NexoPay");
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if ((await quoteMinor(mid)) <= totalMinor) lo = mid; else hi = mid - 1;
+  }
+  return lo;
 }
 
 // El cliente paga la comisión: total = precio + comisión, redondeado hacia arriba a pesos cerrados.
