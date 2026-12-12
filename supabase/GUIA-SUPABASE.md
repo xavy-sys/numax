@@ -19,6 +19,7 @@ Reemplaza a la hoja de Google + Apps Script para cuentas, pedidos, premios, sort
 | `numax_mis_pedidos` / `numax_mis_premios` | con sesión | solo lo de esa persona |
 | `numax_mis_jugadas` | con sesión | Mi cuenta: jugadas de la más reciente a la más antigua, con aciertos por sorteo |
 | `numax_jugada_sorteos` | con sesión | guarda si la jugada va con Revancha/Revanchita (solo antes del sorteo) |
+| `numax_compras_guardar` / `numax_tablero` | con sesión | números que la persona dice que compró (tabla `compras`) y su tablero comparativo |
 | `numax_cargar_sorteo` | administrador | captura un resultado oficial de Melate, Revancha o Revanchita |
 | `numax_sorteos` / `numax_bolsa` | cualquiera | resultados oficiales y bolsa |
 | `numax_actividad` | cualquiera | estadísticas de uso para el panel (sin IP ni ubicación) |
