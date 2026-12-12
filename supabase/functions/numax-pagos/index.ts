@@ -5,6 +5,7 @@
 //   POST { accion: "cobrar",  folio }  -> crea (o reutiliza) el cobro y devuelve la liga de pago
 //   POST { accion: "revisar", folio }  -> pregunta a NexoPay y marca el pedido como pagado
 //   POST { accion: "revisar_todos" }   -> revisa los pedidos pendientes de la persona
+//   POST { accion: "cotizar" }         -> precio del paquete + comisión = total redondo, para el desglose
 //
 // Solo cobra el SERVICIO de combinaciones NUMAX. No compra boletos de Melate.
 //
@@ -51,7 +52,6 @@ class NexoError extends Error {
   constructor(readonly code: string, msg: string, readonly status = 0) { super(msg); }
 }
 
-const toMinor = (pesos: number) => String(Math.round(pesos * 100));
 const fromMinor = (m: { minor_units: string }) => Number(m.minor_units) / 100;
 
 async function nexo(method: string, path: string, body?: unknown, idem?: string): Promise<any> {
@@ -85,6 +85,25 @@ async function merchantForCustomerTotal(totalMinor: number): Promise<number> {
   for (let i = 0; i < 12 && (await quoteMinor(m + 1)) <= totalMinor; i++) m += 1;
   if (m < 1000 || (await quoteMinor(m)) > totalMinor) throw new NexoError("amount_out_of_range", "El precio es muy bajo para cobrar con NexoPay");
   return m;
+}
+
+// El cliente paga la comisión: total = precio + comisión, redondeado hacia arriba a pesos cerrados.
+// Busca el monto para NUMAX cuyo total para el cliente sea ese número redondo.
+const cache = new Map<number, { at: number; merchant: number; total: number }>();
+async function roundQuote(precioMinor: number): Promise<{ merchant: number; total: number }> {
+  const c = cache.get(precioMinor);
+  if (c && Date.now() - c.at < 10 * 60 * 1000) return c;
+  let target = Math.ceil((await quoteMinor(precioMinor)) / 100) * 100;
+  for (let tries = 0; tries < 3; tries++, target += 100) {
+    const m = await merchantForCustomerTotal(target);
+    const t = await quoteMinor(m);
+    if (m >= precioMinor && t % 100 === 0) {
+      const r = { at: Date.now(), merchant: m, total: t };
+      cache.set(precioMinor, r);
+      return r;
+    }
+  }
+  throw new NexoError("no_round_total", "No se encontró un total redondo");
 }
 
 async function currentUser(req: Request): Promise<{ id: string; email: string } | null> {
@@ -138,6 +157,18 @@ Deno.serve(async (req) => {
 
   if (!configured()) return fallo(h, "El pago en línea se activa muy pronto. Tu pedido quedó guardado con su folio.", "no_disponible");
 
+  if (accion === "cotizar") {
+    try {
+      const [aj] = await sql`select precio_paquete, comision_cliente from numax.ajustes`;
+      const precioMinor = Math.round(Number(aj.precio_paquete) * 100);
+      const total = aj.comision_cliente ? (await roundQuote(precioMinor)).total : precioMinor;
+      return ok(h, { ok: true, precio: precioMinor / 100, comision: (total - precioMinor) / 100, total: total / 100, cliente_paga_comision: !!aj.comision_cliente });
+    } catch (err) {
+      console.error("numax-pagos cotizar", (err as NexoError).code || "", (err as Error).message);
+      return fallo(h, "No pudimos calcular la comisión en este momento.", "nexopay");
+    }
+  }
+
   try {
     if (accion === "revisar_todos") {
       const rows = await sql`select * from numax.pedidos where user_id = ${user.id} and estado = 'pendiente de pago'
@@ -171,13 +202,14 @@ Deno.serve(async (req) => {
       const estado = await confirm(p);
       if (estado === "pagado") return ok(h, { ok: true, folio, estado: "pagado" });
       const vigente = estado !== "vencido" && p.pago_url && (!p.pago_vence || new Date(p.pago_vence).getTime() > Date.now() + 5 * 60 * 1000);
-      if (vigente) return ok(h, { ok: true, folio, estado: p.estado, pay_url: p.pago_url, total: Number(p.pago_total_cliente) });
+      if (vigente) return ok(h, { ok: true, folio, estado: p.estado, pay_url: p.pago_url, total: Number(p.pago_total_cliente), precio: Number(p.total_mxn),
+                                  comision: Math.round((Number(p.pago_total_cliente) - Number(p.total_mxn)) * 100) / 100 });
     }
 
     // Nuevo cobro.
     const [aj] = await sql`select precio_paquete, comision_cliente from numax.ajustes`;
     const precio = Number(p.total_mxn);
-    const merchantMinor = aj.comision_cliente ? Math.round(precio * 100) : await merchantForCustomerTotal(Math.round(precio * 100));
+    const merchantMinor = aj.comision_cliente ? (await roundQuote(Math.round(precio * 100))).merchant : await merchantForCustomerTotal(Math.round(precio * 100));
     const intento = Number(p.pago_intento) + 1;
     const reference = intento === 1 ? p.folio : `${p.folio}-${intento}`;
     const origin = req.headers.get("Origin");
@@ -206,7 +238,8 @@ Deno.serve(async (req) => {
              pago_monto_comercio = ${fromMinor(pay.merchant_amount)}, pago_intento = ${intento}, pago_vence = ${vence.toISOString()}::timestamptz
        where folio = ${p.folio} and estado = 'pendiente de pago'`;
     await sql`insert into numax.eventos (user_id, tipo, detalle) values (${user.id}, 'cobro', ${p.folio + " " + pay.payment_id})`.catch(() => {});
-    return ok(h, { ok: true, folio, estado: "pendiente de pago", pay_url: pay.checkout_url, total: totalCliente, prueba: pay.environment === "test" });
+    return ok(h, { ok: true, folio, estado: "pendiente de pago", pay_url: pay.checkout_url, total: totalCliente, precio,
+                   comision: Math.round((totalCliente - precio) * 100) / 100, prueba: pay.environment === "test" });
   } catch (err) {
     const e = err as NexoError;
     console.error("numax-pagos", accion, folio, e.code || "", e.status || "", e.message);

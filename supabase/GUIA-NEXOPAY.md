@@ -16,11 +16,13 @@ NUMAX cobra **el servicio de combinaciones** (paquete de 5) con NexoPay, la pasa
 5. Cada vez que la persona abre la app se revisan sus pedidos pendientes (`revisar_todos`),
    para los pagos en OXXO que se confirman horas después.
 
-## Quién paga la comisión
+## Precio y comisión
 
-`numax.ajustes.comision_cliente`:
-- `false` (por omisión): NUMAX la absorbe. El cliente paga exactamente `precio_paquete` ($29).
-- `true`: el cliente paga `precio_paquete` + comisión de NexoPay; NUMAX recibe el precio completo.
+- `numax.ajustes.precio_paquete` = **$30** (lo mismo que una jugada de Melate + Revancha + Revanchita).
+- `numax.ajustes.comision_cliente` = **true** (decisión de Xavier, 12-dic): el cliente paga la comisión.
+  La función busca el total **redondo** (pesos cerrados, hacia arriba) y la app muestra el desglose:
+  `Paquete $30 + comisión de pago $X = $Y en total`. La diferencia por redondeo queda para NUMAX.
+- Con `false`, NUMAX absorbe la comisión y el cliente paga exactamente `precio_paquete`.
 
 ## Secretos (Supabase NUMAX > Edge Functions > Secrets)
 

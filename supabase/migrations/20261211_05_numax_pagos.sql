@@ -16,3 +16,7 @@ alter table numax.pedidos add column if not exists pago_intento        int not n
 alter table numax.pedidos add column if not exists pago_vence          timestamptz;
 
 create unique index if not exists pedidos_referencia_pago_idx on numax.pedidos (referencia_pago) where referencia_pago is not null;
+
+-- 12-dic (decisión de Xavier): paquete a $30 (= una jugada de Melate + Revancha + Revanchita)
+-- y la comisión de NexoPay la paga el cliente, con total redondo y desglose en la app.
+update numax.ajustes set precio_paquete = 30, comision_cliente = true;
