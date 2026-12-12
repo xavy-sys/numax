@@ -17,11 +17,17 @@ Reemplaza a la hoja de Google + Apps Script para cuentas, pedidos, premios, sort
 | `numax_gratis` | con sesión | solicitud gratis (3 por persona + premios) o ilimitada |
 | `numax_pedido` | con sesión | paquete de 5; precio y límite mensual se calculan aquí |
 | `numax_mis_pedidos` / `numax_mis_premios` | con sesión | solo lo de esa persona |
+| `numax_mis_jugadas` | con sesión | Mi cuenta: jugadas de la más reciente a la más antigua, con aciertos por sorteo |
+| `numax_jugada_sorteos` | con sesión | guarda si la jugada va con Revancha/Revanchita (solo antes del sorteo) |
+| `numax_cargar_sorteo` | administrador | captura un resultado oficial de Melate, Revancha o Revanchita |
 | `numax_sorteos` / `numax_bolsa` | cualquiera | resultados oficiales y bolsa |
 | `numax_actividad` | cualquiera | estadísticas de uso para el panel (sin IP ni ubicación) |
 
 - **Alta de cuenta:** un disparador en `auth.users` crea el perfil y **rechaza** la cuenta si la
   persona es menor de 18 o no aceptó el aviso de privacidad (aunque se salten la página).
+- **Correo de la jugada:** edge function `numax-correo` (solo al correo de la propia cuenta). Usa Resend:
+  secretos `RESEND_API_KEY` y `NUMAX_MAIL_FROM` en Edge Functions > Secrets. Sin la llave, la app
+  abre la app de correo del teléfono con la jugada lista.
 - **Ganadores:** `numax.revisar_ganadores()` corre sola todos los días a las 11 PM (hora de México).
 
 ## Lo que Xavier cambia desde el panel de Supabase (Table Editor, esquema `numax`)

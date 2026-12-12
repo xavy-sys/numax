@@ -449,7 +449,9 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
         <div class="body">En cada sorteo la probabilidad de 6 aciertos es 1 en 32,468,436. Jugar Revancha y Revanchita te da hasta 3 sorteos distintos con la misma combinación. Precios publicados en diciembre de 2026; confírmalos en tu expendio. Juega solo lo que tengas presupuestado (ver Juego responsable).</div></details>
       <h2 style="margin-top:14px">Paso 3 · Llévalos a tu expendio</h2>
       <p class="small muted" style="margin:0 0 8px" id="o-how">Marca tus 6 números en el boleto de Melate.</p>
-      <button class="btn btn-navy" id="o-copy">📋 Copiar mi jugada</button>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-navy" id="o-copy">📋 Copiar mi jugada</button><button class="btn btn-gold" id="o-mail">✉️ Enviar a mi correo</button></div>
+      <p class="small" id="o-mail-msg" style="margin:6px 0 0" aria-live="polite"></p>
+      <p class="small muted" style="margin:4px 0 0" id="o-saved"></p>
       <p class="brief">NUMAX no vende boletos: el boleto oficial lo compras en un expendio autorizado de la Lotería Nacional.</p>
     </div>
     <div class="favs" id="g-favs" hidden></div>
@@ -653,6 +655,13 @@ async function api(action,data){
   if(action==='order')return rpc('numax_pedido',{p_combinaciones:data.combinaciones,p_metodo:data.metodo||''});
   if(action==='myOrders')return rpc('numax_mis_pedidos');
   if(action==='myRewards')return rpc('numax_mis_premios');
+  if(action==='myPlays')return rpc('numax_mis_jugadas',{p_folio:data.folio||null});
+  if(action==='setGames')return rpc('numax_jugada_sorteos',{p_folio:data.folio,p_sorteos:data.sorteos});
+  if(action==='loadDraw')return rpc('numax_cargar_sorteo',{p_juego:data.juego,p_concurso:data.concurso,p_fecha:data.fecha,p_numeros:data.numeros,p_adicional:data.adicional||null});
+  if(action==='mail'){let r;try{r=await sb.functions.invoke('numax-correo',{body:{folio:data.folio}});}catch(e){return {ok:false,error:NET_ERR};}
+    if(r.data&&typeof r.data==='object')return r.data;
+    try{const b=r.error&&r.error.context&&await r.error.context.json();if(b&&typeof b==='object')return b;}catch(e){}
+    return {ok:false,error:'No se pudo enviar el correo. Intenta más tarde.'};}
   if(action==='draws')return rpc('numax_sorteos',{p_juego:data.juego||'melate'});
   if(action==='bolsa')return rpc('numax_bolsa');
   if(action==='checkPay'){const r=await pagos('revisar',data.folio);if(r.ok||r.code==='session')return r;
@@ -927,9 +936,29 @@ function renderOffer(){
   $('o-total').textContent='$'+fmt(offerN*each);
   $('o-how').innerHTML='Marca tus 6 números en el boleto de Melate'+(r||rt?' y también la casilla <b>'+[r?'Revancha':'',rt?'Revanchita':''].filter(Boolean).join('</b> y <b>')+'</b>':'')+'. Total en el expendio: <b>$'+fmt(offerN*each)+'</b>.';
   store.set('offer',{r,rt});}
-function showOffer(n){offerN=n;const o=store.get('offer',{r:true,rt:true});$('o-rev').checked=!!o.r;$('o-revta').checked=!!o.rt&&!!o.r;renderOffer();$('g-offer').hidden=false;setSteps(2);}
-$('o-rev').addEventListener('change',()=>{if(!$('o-rev').checked)$('o-revta').checked=false;renderOffer();setSteps(3);});
-$('o-revta').addEventListener('change',()=>{if($('o-revta').checked)$('o-rev').checked=true;renderOffer();setSteps(3);});
+function showOffer(n){offerN=n;const o=store.get('offer',{r:true,rt:true});$('o-rev').checked=!!o.r;$('o-revta').checked=!!o.rt&&!!o.r;renderOffer();$('g-offer').hidden=false;setSteps(2);$('o-mail-msg').textContent='';$('o-saved').textContent='';saveGames();}
+/* Guarda en tu cuenta en qué sorteos juegas esta jugada (para revisar tus aciertos después del sorteo) */
+let curFolio='', saveT=0;
+const pickedGames=()=>['melate'].concat($('o-rev').checked?['revancha']:[],$('o-revta').checked?['revanchita']:[]);
+const gamesTxt=g=>g.map(x=>GAMES[x]).join(' + ');
+function saveGames(){if(!online()||!curFolio)return;clearTimeout(saveT);const f=curFolio,g=pickedGames();
+  saveT=setTimeout(async()=>{const r=await api('setGames',{folio:f,sorteos:g});
+    $('o-saved').textContent=r.ok?'✓ Guardado en Mi cuenta: '+f+' juega '+gamesTxt(r.sorteos||g)+'. Después del sorteo verás ahí tus aciertos.':(r.error||'');},400);}
+$('o-rev').addEventListener('change',()=>{if(!$('o-rev').checked)$('o-revta').checked=false;renderOffer();setSteps(3);saveGames();});
+$('o-revta').addEventListener('change',()=>{if($('o-revta').checked)$('o-rev').checked=true;renderOffer();setSteps(3);saveGames();});
+const PRICES={melate:15,revancha:10,revanchita:5};
+function mailtoPlay(folio,list,games,fecha){const each=games.reduce((a,g)=>a+PRICES[g],0);
+  const body='Mi jugada NUMAX'+(folio?', folio '+folio:'')+'\nSorteo: '+gamesTxt(games)+(fecha?', '+fecha+' a las 21:00':'')+'\n\n'+list.map((c,i)=>'ABCDEFGHIJ'[i]+') '+comboTxt(c)).join('\n')+
+    '\n\nTotal aproximado en el expendio: $'+fmt(each*list.length)+' ('+list.length+' × $'+each+').\nMis aciertos: '+location.origin+location.pathname+'#cuenta\n\nNo es un boleto oficial: juégalos en un expendio autorizado de la Lotería Nacional.';
+  location.href='mailto:'+encodeURIComponent(user||'')+'?subject='+encodeURIComponent('Mi jugada NUMAX '+(folio||''))+'&body='+encodeURIComponent(body);}
+async function sendMail(folio,list,games,fecha,btn,msg){
+  if(!online()||!folio){mailtoPlay(folio,list,games,fecha);return;}
+  btn.disabled=true;msg.textContent='Enviando…';const r=await api('mail',{folio});btn.disabled=false;
+  if(r.ok){msg.textContent='✓ Te la enviamos a '+r.correo+'. Si no la ves en unos minutos, revisa Spam o Promociones.';return;}
+  if(r.code==='no_mail'){msg.textContent='Abrimos tu app de correo con la jugada lista: solo pulsa Enviar.';mailtoPlay(folio,list,games,fecha);return;}
+  msg.textContent=r.error||'No se pudo enviar el correo.';}
+$('o-mail').addEventListener('click',async()=>{clearTimeout(saveT);if(online()&&curFolio)await api('setGames',{folio:curFolio,sorteos:pickedGames()});
+  sendMail(curFolio,combos.map(c=>c.n),pickedGames(),'',$('o-mail'),$('o-mail-msg'));setSteps(3);});
 $('o-copy').addEventListener('click',()=>{const r=$('o-rev').checked,rt=$('o-revta').checked;
   copyText('Mi jugada NUMAX para Melate'+(r?' + Revancha':'')+(rt?' + Revanchita':'')+':\n'+combos.map((c,i)=>'ABCDE'[i]+') '+comboTxt(c.n)).join('\n'),$('o-copy'));setSteps(3);});
 /* Menú dinámico: "Generar" resalta como siguiente paso mientras no hayas generado; luego invita a Revancha / Mi cuenta */
@@ -949,10 +978,10 @@ async function afterGen(list,m){combos=list;$('g-offer').hidden=true;markSeen(['
 async function go(){
   const m=method(), f=freeLeft(), box=$('b-res'), btn=$('g-go'); box.hidden=true;
   if(f>0){
-    const list=genList(m,unlimited()?PACK:FREE_PER_REQUEST); let ref;
+    const list=genList(m,unlimited()?PACK:FREE_PER_REQUEST); let ref; curFolio='';
     if(online()){btn.disabled=true;const res=await api('free',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
       if(!res.ok){box.hidden=false;box.className='badbox';box.innerHTML='<b>No pudimos entregarte tus combinaciones.</b> '+res.error;return;}
-      const u=users();u[user].freeLeft=res.gratis_restantes;u[user].unlimited=!!res.ilimitado;saveUsers(u);ref=res.folio;}
+      const u=users();u[user].freeLeft=res.gratis_restantes;u[user].unlimited=!!res.ilimitado;saveUsers(u);ref=res.folio;curFolio=res.folio;}
     else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+1;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
     box.hidden=false;box.className='okbox';box.innerHTML='<b>🎉 '+(list.length===1?'¡Aquí está tu combinación':'¡Aquí están tus '+list.length+' combinaciones')+(unlimited()?'!':' gratis!')+'</b> Folio <span class="num">'+ref+'</span>, guardado en Mi cuenta. '+NOT_TICKET_SHORT;
     await afterGen(list,m);
@@ -1096,14 +1125,41 @@ async function payReturn(){
   renderServerOrders();
 }
 async function renderServerOrders(){
-  $('c-plays').innerHTML='<p class="small muted">Cargando tus pedidos…</p>';
-  const res=await api('myOrders',{}); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
+  $('c-plays').innerHTML='<p class="small muted">Cargando tus jugadas…</p>';
+  const res=await api('myPlays',{}); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
   if(res.user){cacheServerUser(res.user);renderPlan();}
-  $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(res.pedidos.length),'pedidos registrados']].map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
-  $('c-plays').innerHTML=res.pedidos.length?res.pedidos.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(p.estado==='pagado'||p.estado==='entregado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX')+' · '+p.producto+' · $'+fmt(+p.total)+'</span>'+
-    (p.combinaciones?'':'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.'+(PAY_ONLINE?'':' El pago en línea se activa muy pronto; te avisaremos.')+'</span>'+(p.estado==='pendiente de pago'&&PAY_ONLINE?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con NexoPay</button>':''))+
-    String(p.combinaciones||'').split(' | ').filter(Boolean).map(c=>'<span class="balls">'+c.split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span>').join('')+'</div>').join(''):'<p class="small muted">Todavía no tienes pedidos. Ve al Generador para hacer el primero.</p>';
+  const js=res.jugadas||[]; myPlays=js;
+  const hits=js.flatMap(j=>(j.resultados||[]).flatMap(r=>r.aciertos||[]));
+  $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(js.length),'jugadas registradas'],[hits.length?Math.max(...hits)+' de 6':'—','tu mejor resultado'],[hits.length?(hits.reduce((a,b)=>a+b,0)/hits.length).toFixed(2):'—','aciertos promedio (azar: 0.64)']]
+    .map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
+  $('c-plays').innerHTML=(res.user&&res.user.admin?adminDrawHTML():'')+(js.length?js.map((p,i)=>{
+    const paid=p.estado==='pagado'||p.estado==='entregado', cs=p.combinaciones||[], rs=p.resultados||[], done=rs.filter(r=>r.concurso);
+    const head='<div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(paid?'ok':'warn')+'">'+p.estado+'</span></div>'+
+      '<span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})+' · '+p.producto+(+p.total?' · $'+fmt(+p.total):'')+'</span>'+
+      '<span class="small"><b>'+gamesTxt(p.sorteos||['melate'])+'</b> · sorteo del '+p.sorteo_fecha+(paid&&done.length<rs.length?' <span class="pill warn">'+(done.length?'falta '+rs.filter(r=>!r.concurso).map(r=>GAMES[r.juego]).join(' y '):'pendiente de resultado')+'</span>':'')+'</span>';
+    if(!paid)return '<div class="play">'+head+'<span class="small">Tus combinaciones aparecerán aquí cuando se confirme tu pago.'+(PAY_ONLINE?'':' El pago en línea se activa muy pronto; te avisaremos.')+'</span>'+(p.estado==='pendiente de pago'&&PAY_ONLINE?'<button class="btn btn-gold pay-now" data-folio="'+p.folio+'" style="justify-self:start;padding:8px 14px">Pagar ahora con NexoPay</button>':'')+'</div>';
+    const res1=done.map(r=>'<div class="small">'+GAMES[r.juego]+' · concurso <b class="num">'+r.concurso+'</b>: '+ballsHTML(r.n)+(r.a?' adicional '+ballsHTML([r.a],'add'):'')+'</div>').join('');
+    const rows=cs.map((c,k)=>'<div class="row" style="gap:8px;flex-wrap:wrap"><span class="small muted">'+'ABCDEFGHIJ'[k]+'</span><span class="balls">'+c.map(n=>'<span class="ball sm'+(done.some(r=>r.n.includes(n))?' hit':'')+'">'+pad(n)+'</span>').join('')+'</span>'+
+      done.map(r=>{const h=r.aciertos[k];return '<span class="pill '+(h>=3?'ok':'warn')+'" title="'+GAMES[r.juego]+'">'+GAMES[r.juego].slice(0,3)+' '+h+(r.adicional&&r.adicional[k]?'+A':'')+'</span>';}).join('')+'</div>').join('');
+    return '<div class="play">'+head+res1+rows+
+      '<div class="row" style="gap:8px"><button class="btn btn-ghost small" data-mail="'+i+'" style="padding:6px 10px">✉️ Enviar por correo</button><span class="small" data-mail-msg="'+i+'"></span></div></div>';}).join('')
+    :'<p class="small muted">Todavía no tienes jugadas. Ve al Generador para hacer la primera.</p>');
 }
+let myPlays=[];
+function adminDrawHTML(){const t=new Date(Date.now()-6*36e5).toISOString().slice(0,10);
+  return '<details class="play" id="adm-draw"><summary><b>Administrador: capturar resultado oficial</b></summary>'+
+    '<p class="small muted" style="margin:6px 0">Copia el resultado de loterianacional.gob.mx. Al guardarlo, todas las jugadas de ese sorteo muestran sus aciertos.</p>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><select id="ad-j"><option value="melate">Melate</option><option value="revancha">Revancha</option><option value="revanchita">Revanchita</option></select>'+
+    '<input id="ad-c" type="number" min="1" placeholder="Concurso" style="width:110px"><input id="ad-f" type="date" value="'+t+'"></div>'+
+    '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">'+[1,2,3,4,5,6].map(k=>'<input class="ad-n" type="number" min="1" max="56" placeholder="'+k+'" style="width:60px">').join('')+'<input id="ad-a" type="number" min="1" max="56" placeholder="Adic." style="width:70px"></div>'+
+    '<div class="row" style="gap:8px;margin-top:8px"><button class="btn btn-gold" id="ad-go" style="padding:8px 14px">Guardar resultado</button><span class="small" id="ad-msg"></span></div></details>';}
+$('c-plays').addEventListener('click',async e=>{
+  const m=e.target.closest('[data-mail]');
+  if(m){const p=myPlays[+m.dataset.mail];if(p)sendMail(p.folio,p.combinaciones||[],p.sorteos||['melate'],p.sorteo_fecha,m,document.querySelector('[data-mail-msg="'+m.dataset.mail+'"]'));return;}
+  if(e.target.id==='ad-go'){const nums=[...document.querySelectorAll('.ad-n')].map(x=>+x.value), msg=$('ad-msg');
+    msg.textContent='Guardando…';const r=await api('loadDraw',{juego:$('ad-j').value,concurso:+$('ad-c').value,fecha:$('ad-f').value,numeros:nums,adicional:+$('ad-a').value||null});
+    msg.textContent=r.ok?'✓ Guardado '+GAMES[r.juego]+' '+r.concurso+'.':(r.error||'No se pudo guardar.');if(r.ok)setTimeout(renderServerOrders,900);}
+});
 function renderAccount(){
   const u=users()[user]; if(!u) return; $('c-news').checked=!!u.news;
   if(online()){ renderServerOrders(); return; }
@@ -1148,7 +1204,7 @@ if(online()){
   $('a-note').textContent='Tu cuenta se guarda de forma segura en el registro de NUMAX. Tu contraseña se guarda cifrada: nadie puede verla, ni nosotros.';
   $('g-note').innerHTML='Cada pedido queda registrado con un folio. '+(PAY_ONLINE?'':'El pago en línea se activa muy pronto. ')+'Es por el servicio de combinaciones NUMAX: <b>no es un boleto oficial de Melate</b>.';
   $('foot-txt').textContent='NUMAX es un servicio de JVSys sin afiliación con la Lotería Nacional ni con Pronósticos para la Asistencia Pública. Vendemos combinaciones sugeridas, no boletos: para participar registra tus números en un expendio autorizado. Ninguna combinación aumenta la probabilidad de ganar.';
-  $('c-note').textContent='Tus pedidos registrados en NUMAX.';
+  $('c-note').textContent='Tus jugadas, de la más reciente a la más antigua. Después de cada sorteo verás aquí cuántos números acertaste en Melate, Revancha y Revanchita.';
 }
 renderOdds(); user=store.get('session',null); if(online()&&store.get('token','')!=='sb') user=null; gate();
 // La sesión de verdad la guarda Supabase. Si no hay sesión (o era de la hoja de Google), se pide entrar de nuevo.
