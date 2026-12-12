@@ -239,6 +239,11 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
 .favs{margin-top:14px}
 .favs .fav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
 .brief{font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.buy-steps{list-style:none;counter-reset:bs;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.buy-steps li{counter-increment:bs;position:relative;padding:8px 10px 8px 42px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:.88rem}
+.buy-steps li::before{content:counter(bs);position:absolute;left:10px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#111827;font-weight:700;font-size:.8rem;display:grid;place-items:center}
+.buy-steps a,.buy-list a{color:var(--gold-ink);font-weight:600}
+.buy-list{margin:0;padding-left:18px;display:grid;gap:5px}
 .g-bolsa{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:linear-gradient(90deg,#111827,#1f2937);color:#f5e6c4;font-size:.95rem}
 .g-bolsa b{color:#e7c77a}
 </style>
@@ -401,7 +406,7 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
     <ol class="steps" id="steps" aria-label="Pasos">
       <li class="on" data-s="1"><i>1</i>Genera</li>
       <li data-s="2"><i>2</i>Elige sorteos</li>
-      <li data-s="3"><i>3</i>Juega en tu expendio</li>
+      <li data-s="3"><i>3</i>Compra tu boleto</li>
     </ol>
     <details class="fold" data-fold="intro"><summary><span><b>Cómo funciona:</b> 3 solicitudes gratis, luego paquetes de 5.</span></summary>
       <div class="body"><p style="margin:0">Tienes 3 solicitudes gratis; cada una te da 1 combinación. Después puedes comprar paquetes de 5, que llenan las 5 casillas de un boleto de Melate. NUMAX te da combinaciones sugeridas: el boleto lo compras en un expendio autorizado de la Lotería Nacional.</p></div></details>
@@ -447,12 +452,45 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
       <div class="total"><span id="o-desc">1 combinación × $15</span><b id="o-total">$15</b></div>
       <details class="fold" data-fold="offer"><summary><span>Más sorteos = más oportunidades con tus números, no una mejor.</span></summary>
         <div class="body">En cada sorteo la probabilidad de 6 aciertos es 1 en 32,468,436. Jugar Revancha y Revanchita te da hasta 3 sorteos distintos con la misma combinación. Precios publicados en diciembre de 2026; confírmalos en tu expendio. Juega solo lo que tengas presupuestado (ver Juego responsable).</div></details>
-      <h2 style="margin-top:14px">Paso 3 · Llévalos a tu expendio</h2>
+      <h2 style="margin-top:14px">Paso 3 · Compra tu boleto oficial</h2>
       <p class="small muted" style="margin:0 0 8px" id="o-how">Marca tus 6 números en el boleto de Melate.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-navy" id="o-copy">📋 Copiar mi jugada</button><button class="btn btn-gold" id="o-mail">✉️ Enviar a mi correo</button></div>
       <p class="small" id="o-mail-msg" style="margin:6px 0 0" aria-live="polite"></p>
       <p class="small muted" style="margin:4px 0 0" id="o-saved"></p>
-      <p class="brief">NUMAX no vende boletos: el boleto oficial lo compras en un expendio autorizado de la Lotería Nacional.</p>
+      <p class="small" style="margin:8px 0 0">🗓️ <span id="o-next">Sorteos: miércoles, viernes y domingo a las 21:00 h.</span></p>
+      <ol class="buy-steps">
+        <li><b>Busca un expendio</b> de Lotería Nacional cerca de ti. <a href="https://www.loterianacional.gob.mx/Comercializadores/BuscadorAgencia" target="_blank" rel="noopener">Buscador oficial ↗</a></li>
+        <li><b>Pide el volante de Melate</b> y rellena tus 6 números en el juego A (B, C, D y E si llevas más). Marca <b>NULO</b> en los juegos que no uses.</li>
+        <li><b>Marca Revancha y Revanchita</b> si las elegiste en el Paso 2.</li>
+        <li><b>Paga en el mostrador</b> y revisa que el boleto impreso tenga tus números y la fecha del sorteo.</li>
+        <li><b>Guarda tu boleto</b>: es tu único comprobante para cobrar.</li>
+      </ol>
+      <details class="fold"><summary><span>✍️ <b>¿Nunca has llenado un volante?</b> Así se hace.</span></summary>
+        <div class="body"><ul class="buy-list">
+          <li>El volante de Melate, Revancha y Revanchita trae <b>5 juegos</b> (A a E). Cada juego es una combinación de 6 números del 1 al 56.</li>
+          <li>Rellena por completo la casilla de cada número. Si te equivocas, pide un volante nuevo.</li>
+          <li>Si juegas menos de 5 combinaciones, marca <b>NULO</b> en los juegos que no uses.</li>
+          <li>Tus números son los mismos en Melate, Revancha y Revanchita; solo marcas las casillas de esos sorteos.</li>
+          <li>¿Prefieres no llenarlo? Puedes <b>dictar tu combinación</b> al agente. Con «Copiar mi jugada» la tienes lista en tu celular.</li>
+          <li>Precio por combinación: Melate $15, con Revancha $25, con Revancha y Revanchita $30.</li>
+        </ul></div></details>
+      <details class="fold"><summary><span>📱 <b>Comprar en línea</b> en Milotería, el canal oficial.</span></summary>
+        <div class="body"><ol class="buy-list">
+          <li>Entra a <a href="https://miloteria.mx/melate" target="_blank" rel="noopener">miloteria.mx/melate ↗</a> (el enlace oficial que publica Lotería Nacional).</li>
+          <li>Regístrate con tus datos reales: correo y teléfono, verificados por correo y SMS. Solo se permite una cuenta por persona.</li>
+          <li>Abona saldo a tu monedero con tarjeta (mínimo $50) o transferencia SPEI.</li>
+          <li>Elige Melate, captura tus 6 números en «elige tus números», agrega Revancha y Revanchita y paga. El precio es el mismo que en el expendio.</li>
+          <li>Tu comprobante es la <b>constancia digital</b>: la descargas en Mis compras y te llega por correo. Una compra pagada ya no se puede cancelar.</li>
+        </ol></div></details>
+      <details class="fold"><summary><span>🏆 <b>¿Ganaste?</b> Cómo y dónde cobrar.</span></summary>
+        <div class="body"><ul class="buy-list">
+          <li>Consulta los resultados o pide al agente que pase tu boleto por la máquina. Si compraste en Milotería, te avisan por correo.</li>
+          <li>Tienes <b>60 días naturales</b> después del sorteo para cobrar.</li>
+          <li>Hasta $9,999.99: en el expendio. En Milotería se abona solo a tu monedero.</li>
+          <li>Más de eso: en bancos autorizados o en las oficinas de Lotería Nacional (Av. Insurgentes Sur 1397, CDMX), con tu boleto o constancia, INE u otra identificación oficial, CURP, Constancia de Situación Fiscal y comprobante de domicilio recientes.</li>
+          <li>Todo premio paga impuestos. Los premios muy grandes se pagan ante notario.</li>
+        </ul></div></details>
+      <p class="brief">NUMAX no vende boletos ni compra por ti: el boleto oficial solo se compra en un expendio autorizado o en miloteria.mx. Datos de <a href="https://www.loterianacional.gob.mx/Melate/Melate" target="_blank" rel="noopener">Lotería Nacional</a> y <a href="https://miloteria.mx/advertisement/preguntas-frecuentes" target="_blank" rel="noopener">Milotería</a>, diciembre de 2026.</p>
     </div>
     <div class="favs" id="g-favs" hidden></div>
   </section>
@@ -951,6 +989,7 @@ function renderOffer(){
   $('o-desc').textContent=offerN+(offerN===1?' combinación':' combinaciones')+' × $'+each+' ('+['Melate'].concat(r?['Revancha']:[],rt?['Revanchita']:[]).join(' + ')+')';
   $('o-total').textContent='$'+fmt(offerN*each);
   $('o-how').innerHTML='Marca tus 6 números en el boleto de Melate'+(r||rt?' y también la casilla <b>'+[r?'Revancha':'',rt?'Revanchita':''].filter(Boolean).join('</b> y <b>')+'</b>':'')+'. Total en el expendio: <b>$'+fmt(offerN*each)+'</b>.';
+  $('o-next').textContent=nextDraw();
   store.set('offer',{r,rt});}
 function showOffer(n){offerN=n;const o=store.get('offer',{r:true,rt:true});$('o-rev').checked=!!o.r;$('o-revta').checked=!!o.rt&&!!o.r;renderOffer();$('g-offer').hidden=false;setSteps(2);$('o-mail-msg').textContent='';$('o-saved').textContent='';saveGames();}
 /* Guarda en tu cuenta en qué sorteos juegas esta jugada (para revisar tus aciertos después del sorteo) */
@@ -975,8 +1014,14 @@ async function sendMail(folio,list,games,fecha,btn,msg){
   msg.textContent=r.error||'No se pudo enviar el correo.';}
 $('o-mail').addEventListener('click',async()=>{clearTimeout(saveT);if(online()&&curFolio)await api('setGames',{folio:curFolio,sorteos:pickedGames()});
   sendMail(curFolio,combos.map(c=>c.n),pickedGames(),'',$('o-mail'),$('o-mail-msg'));setSteps(3);});
-$('o-copy').addEventListener('click',()=>{const r=$('o-rev').checked,rt=$('o-revta').checked;
-  copyText('Mi jugada NUMAX para Melate'+(r?' + Revancha':'')+(rt?' + Revanchita':'')+':\n'+combos.map((c,i)=>'ABCDE'[i]+') '+comboTxt(c.n)).join('\n'),$('o-copy'));setSteps(3);});
+$('o-copy').addEventListener('click',()=>{const r=$('o-rev').checked,rt=$('o-revta').checked,each=15+(r?10:0)+(rt?5:0);
+  copyText('Mi jugada NUMAX para Melate'+(r?' + Revancha':'')+(rt?' + Revanchita':'')+':\n'+combos.map((c,i)=>('ABCDE'[i%5])+') '+comboTxt(c.n)).join('\n')+'\nTotal: $'+fmt(combos.length*each)+'. '+nextDraw()+'\nCompra el boleto oficial en un expendio autorizado o en miloteria.mx y guárdalo para cobrar.',$('o-copy'));setSteps(3);});
+/* Próximo sorteo de Melate: miércoles, viernes y domingo a las 21:00 h (hora del centro de México) */
+function nextDraw(){const now=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Mexico_City'}));
+  for(let i=0;i<8;i++){const d=new Date(now);d.setDate(now.getDate()+i);d.setHours(21,0,0,0);
+    if([0,3,5].includes(d.getDay())&&d>now){const dia=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()];
+      return 'Próximo sorteo: '+(i===0?'hoy '+dia:i===1?'mañana '+dia:dia+' '+d.getDate())+' a las 21:00 h (centro de México).';}}
+  return 'Sorteos: miércoles, viernes y domingo a las 21:00 h.';}
 /* Menú dinámico: "Generar" resalta como siguiente paso mientras no hayas generado; luego invita a Revancha / Mi cuenta */
 function updateNav(){
   const done=store.get('gen.'+(user||'anon'),0), f=typeof freeLeft==='function'?freeLeft():0, v=location.hash.slice(1)||'inicio';
