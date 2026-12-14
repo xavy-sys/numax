@@ -437,6 +437,14 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
     <div class="row" style="margin-top:10px"><label class="row" style="gap:6px"><input type="checkbox" id="g-bal" checked> Combinaciones equilibradas y sin patrones populares</label></div>
     <details class="fold honest" data-fold="honest"><summary><span><b>Aviso honesto:</b> toda combinación tiene la misma probabilidad, 1 en 32,468,436.</span></summary>
       <div class="body">Estadística, probabilidad, métodos predictivos y numerología te ayudan a elegir con criterio y con gusto, pero <b>ninguno cambia la probabilidad de ganar</b>. Los sorteos no tienen memoria. Puedes comprobarlo en la pestaña Evaluación. "Equilibradas" significa suma típica (133 a 209), balance par/impar y bajos/altos, y sin fechas ni secuencias muy jugadas: si ganas, es menos probable compartir la bolsa.</div></details>
+    <details class="fold" data-fold="maquina"><summary><span><b>¿Por qué no pedir "selección automática"?</b></span></summary>
+      <div class="body"><p style="margin:0 0 6px"><b>La máquina te da números. NUMAX te da una estrategia.</b></p>
+      <ul style="margin:0 0 6px;padding-left:18px">
+        <li>Evitamos lo que juega todo el mundo: si ganas, menos riesgo de repartir.</li>
+        <li>Tu paquete viene bien repartido: ningún número sale más de 2 veces.</li>
+        <li>Guardamos tu jugada y te decimos si ganaste.</li>
+      </ul>
+      <p style="margin:0">La probabilidad es la misma para cualquier combinación (1 en 32,468,436). Lo que cambia es todo lo demás.</p></div></details>
     <div class="plan-box" style="margin-top:14px;border:1.5px dashed var(--gold);border-radius:12px;padding:14px">
       <button class="btn btn-gold bigbtn" id="g-go">Generar combinaciones</button>
       <p class="g-bolsa" id="g-bolsa" hidden></p>
@@ -1042,8 +1050,8 @@ function updateNav(){
   $('next-a').textContent=done?'🎱 Generar más':'🎱 Generar ahora';}
 const NOT_TICKET='Esto es el servicio de combinaciones NUMAX; no es un boleto oficial de Melate. Para participar, registra tus números en un expendio autorizado de la Lotería Nacional.';
 const NOT_TICKET_SHORT='<span class="small">No es un boleto oficial: juégalos en un expendio autorizado.</span>';
-async function afterGen(list,m){combos=list;$('g-offer').hidden=true;markSeen(['intro','mix','honest']);
-  document.querySelectorAll('details.fold[data-fold="intro"],details.fold[data-fold="mix"],details.fold[data-fold="honest"]').forEach(d=>d.open=false);
+async function afterGen(list,m){combos=list;$('g-offer').hidden=true;markSeen(['intro','mix','honest','maquina']);
+  document.querySelectorAll('details.fold[data-fold="intro"],details.fold[data-fold="mix"],details.fold[data-fold="honest"],details.fold[data-fold="maquina"]').forEach(d=>d.open=false);
   $('b-res').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'});store.set('gen.'+(user||'anon'),1);updateNav();await showCombos(list,m);showOffer(list.length);}
 async function go(){
   const m=method(), f=freeLeft(), box=$('b-res'), btn=$('g-go'); box.hidden=true;
