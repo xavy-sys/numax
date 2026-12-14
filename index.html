@@ -167,6 +167,7 @@ input[type=number]{width:8em}
 .plays{display:grid;gap:8px}
 .play{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
 .cmp{width:100%;border-collapse:collapse;font-size:.85rem}.cmp th,.cmp td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:left}.cmp td.num,.cmp th.num{text-align:right}
+.dash-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));margin-bottom:12px}.dash{align-content:start;min-width:0}.dash .cmp{display:block;overflow-x:auto}.dash-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1b1b1b;font-size:.8rem;margin-right:4px}
 .bar{height:8px;border-radius:4px;background:var(--gold);display:inline-block;vertical-align:middle;min-width:2px}
 .buyf{border:1px dashed var(--gold);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--surface)}
 .buyf input[type=number]{width:46px;padding:6px 2px;text-align:center}
@@ -558,6 +559,9 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
     <h3>Mensajes</h3>
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="c-news"> Recibir el resumen semanal de NUMAX</label>
     <div id="c-board-wrap" hidden><h3>Mi tablero</h3>
+    <p class="small muted" style="margin:0 0 8px">Lo que salió, lo que jugaste, cuánto llevas gastado y ganado, y tus probabilidades reales. Sin promesas: te ayuda a decidir mejor, no a adivinar.</p>
+    <div id="c-dash" class="dash-grid"></div>
+    <h3 id="c-board-h" style="font-size:1rem">Detalle por sorteo</h3>
     <p class="small muted" style="margin:0 0 8px">Los números ganadores de cada sorteo comparados con los que NUMAX te sugirió y con los que compraste de verdad.</p>
     <div id="c-board"></div></div>
     <h3>Mis jugadas</h3>
@@ -721,7 +725,7 @@ async function api(action,data){
 function forceLogout(){store.set('token','');store.set('session',null);user=null;if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});gate();}
 const N=56,K=6,TOTAL=32468436;
 const $=id=>document.getElementById(id);
-const C=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r);};
+const nCk=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r);};
 const fmt=n=>n.toLocaleString('es-MX');
 const pad=n=>String(n).padStart(2,'0');
 let draws=[]; // {c, f:'dd/mm/aaaa', n:[6], a}
@@ -1224,17 +1228,82 @@ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 function cmpRow(label,arr,extra){const m=avg(arr);return '<tr><td>'+label+'</td><td class="num">'+arr.length+'</td><td class="num">'+(m===null?'—':m.toFixed(2))+'</td><td class="num">'+(arr.length?Math.max(...arr):'—')+'</td><td><span class="bar" style="width:'+(m===null?0:Math.min(40,m/2*40))+'px"></span>'+(extra||'')+'</td></tr>';}
 function cmpTable(sug,com){return '<table class="cmp"><tr><th></th><th class="num">Comb.</th><th class="num">Promedio</th><th class="num">Mejor</th><th></th></tr>'+
   cmpRow('Sugeridas NUMAX',sug)+cmpRow('Compradas',com)+'<tr><td>Azar (referencia)</td><td class="num">—</td><td class="num">'+EXP_HITS.toFixed(2)+'</td><td class="num">—</td><td><span class="bar" style="width:'+EXP_HITS/2*40+'px;background:var(--line)"></span></td></tr></table>';}
-function renderBoard(bd){
-  board=bd&&bd.ok?bd:null; const wrap=$('c-board-wrap'); if(!board||!board.sorteos.length){wrap.hidden=true;return;} wrap.hidden=false;
-  const ss=board.sorteos, withRes=ss.filter(x=>x.resultados.melate);
+/* ---------- Mi tablero de 6 partes (14-dic-2026) ----------
+   1 Último sorteo · 2 Tus jugadas contra el resultado · 3 Gastado contra ganado (estimado)
+   4 Calidad de tu boleto · 5 NUMAX contra el azar · 6 Probabilidades reales.
+   Honesto: ninguna parte promete más probabilidad; los premios son estimados. */
+const PRICE={melate:15,revancha:25,revanchita:30}; // precio oficial por combinación (con Revancha / Revanchita incluidos)
+// Premio aproximado por categoría (MXN). Cambia en cada sorteo: es solo una referencia; null = consulta la tabla oficial.
+const PRIZE_EST={melate:{'2':27,'2A':32,'3':43,'3A':160,'4':1150,'4A':7800},revancha:{'2':11},revanchita:{}};
+const C=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r;};
+const PHIT=[0,1,2,3,4,5,6].map(k=>nCk(6,k)*nCk(50,6-k)/nCk(56,6)); // probabilidad exacta de k aciertos (6 de 56)
+const P_WIN=PHIT[2]+PHIT[3]+PHIT[4]+PHIT[5]+PHIT[6];
+const pesos=v=>'$'+Math.round(v).toLocaleString('es-MX');
+function prizeOf(game,c,r){const h=hitsOf(c,r.n), a=game==='melate'&&r.a&&c.includes(r.a);
+  if(h<2)return {h,a,v:0,txt:'sin premio'};
+  if(h>=5||(h===4&&game!=='melate'&&!PRIZE_EST[game]['4']))return {h,a,v:null,txt:'¡premio grande! revisa la tabla oficial'};
+  const v=PRIZE_EST[game][h+(a?'A':'')]; return v==null?{h,a,v:null,txt:'premio: revisa la tabla oficial'}:{h,a,v,txt:'unos '+pesos(v)};}
+function costOf(g){const s=g.sorteos||['melate'];return s.includes('revanchita')?PRICE.revanchita:s.includes('revancha')?PRICE.revancha:PRICE.melate;}
+function ticketQuality(cs){
+  const cnt={}; cs.flat().forEach(n=>cnt[n]=(cnt[n]||0)+1);
+  const distinct=Object.keys(cnt).length, rep=Object.entries(cnt).filter(e=>e[1]>=3).sort((a,b)=>b[1]-a[1]);
+  const tips=[];
+  if(rep.length)tips.push('Repites mucho '+rep.map(e=>'el <b>'+pad(+e[0])+'</b> ('+e[1]+' de '+cs.length+')').join(', ')+'. Si sale, ganas en varias; si no sale, pierdes en todas. La probabilidad total no cambia, pero el riesgo se concentra.');
+  const fechas=cs.filter(c=>c.every(n=>n<=31)).length; if(fechas)tips.push(fechas+(fechas===1?' combinación tiene':' combinaciones tienen')+' todos sus números del 1 al 31. Mucha gente juega fechas de cumpleaños: si ganaras, repartirías la bolsa con más personas.');
+  const seguidas=cs.filter(c=>{let run=1,best=1;for(let i=1;i<6;i++){run=c[i]===c[i-1]+1?run+1:1;best=Math.max(best,run);}return best>=3;}).length;
+  if(seguidas)tips.push(seguidas+(seguidas===1?' combinación tiene':' combinaciones tienen')+' 3 o más números seguidos: es un patrón que juega mucha gente y que casi nunca sale (3.7% de los sorteos).');
+  const pares=new Map(); cs.forEach((a,i)=>cs.forEach((b,j)=>{if(j>i){const s=hitsOf(a,b);if(s>=3)pares.set(i+'-'+j,s);}}));
+  if(pares.size)tips.push(pares.size+(pares.size===1?' pareja de combinaciones comparte':' parejas de combinaciones comparten')+' 3 o más números: se parecen demasiado entre sí.');
+  if(!tips.length)tips.push('Buen reparto: sin números muy repetidos ni patrones populares.');
+  return {distinct,tips};}
+function dashHTML(bd){
+  const u=bd.ultimos||{}, ss=bd.sorteos||[], lastBuy=ss.find(x=>x.compradas.length&&x.resultados.melate), nextBuy=ss.find(x=>x.compradas.length);
+  const part=(n,t,body)=>'<div class="play dash"><b><span class="dash-n">'+n+'</span> '+t+'</b>'+body+'</div>';
+  // 1 · Último sorteo
+  const p1=u.melate?['melate','revancha','revanchita'].filter(g=>u[g]).map(g=>'<div class="row" style="gap:8px;flex-wrap:wrap"><span class="small" style="min-width:86px"><b>'+GAMES[g]+'</b></span>'+ballsHTML(u[g].n)+(u[g].a?'<span class="row small" style="gap:6px;white-space:nowrap">adicional '+ballsHTML([u[g].a],'add')+'</span>':'')+'</div>').join('')+
+    '<span class="small muted">Concurso '+u.melate.c+' del '+u.melate.f+'. Próximo sorteo: '+bd.proximo+', 9:00 PM.</span>':'<span class="small muted">Todavía no hay resultados cargados.</span>';
+  // 2 · Tus jugadas contra el resultado
+  let p2='<span class="small muted">Cuando registres los números que compraste y salga el resultado, aquí verás tus aciertos.</span>';
+  if(lastBuy){const r=lastBuy.resultados;
+    p2='<span class="small muted">Sorteo del '+lastBuy.fecha+'</span>'+lastBuy.compradas.map((g,k)=>{
+      const games=['melate','revancha','revanchita'].filter(x=>r[x]&&(g.sorteos||['melate']).includes(x));
+      const pr=games.map(x=>({x,p:prizeOf(x,g.n,r[x])}));
+      return '<div class="row" style="gap:6px;flex-wrap:wrap"><span class="small muted">'+'ABCDEFGHIJKLMNOPQRST'[k]+'</span><span class="balls">'+g.n.map(n=>'<span class="ball sm'+(games.some(x=>r[x].n.includes(n))?' hit':'')+(r.melate.a===n&&games.includes('melate')?' add':'')+'">'+pad(n)+'</span>').join('')+'</span>'+
+        pr.map(o=>'<span class="pill '+(o.p.h>=2?'ok':'')+'">'+GAMES[o.x].slice(0,3)+' '+o.p.h+(o.p.a?'+A':'')+' · '+o.p.txt+'</span>').join('')+'</div>';}).join('')+
+      '<span class="small muted">Los premios son aproximados: cambian en cada sorteo. Confirma en el expendio. Tienes 60 días para cobrar.</span>';}
+  // 3 · Gastado contra ganado
+  const withRes=ss.filter(x=>x.compradas.length&&x.resultados.melate);
+  let gast=0,gan=0,unk=0; const rows=withRes.map(x=>{let g1=0,w1=0;x.compradas.forEach(g=>{g1+=costOf(g);['melate','revancha','revanchita'].filter(k=>x.resultados[k]&&(g.sorteos||['melate']).includes(k)).forEach(k=>{const p=prizeOf(k,g.n,x.resultados[k]);if(p.v===null)unk++;else w1+=p.v;});});
+    gast+=g1;gan+=w1;return '<tr><td>'+x.fecha+'</td><td class="num">'+pesos(g1)+'</td><td class="num">'+pesos(w1)+'</td><td class="num" style="color:'+(w1-g1>=0?'var(--ok,#1a7f37)':'var(--bad,#b42318)')+'">'+(w1-g1>=0?'+':'−')+pesos(Math.abs(w1-g1))+'</td></tr>';}).join('');
+  const p3=withRes.length?'<table class="cmp"><tr><th>Sorteo</th><th class="num">Gastado</th><th class="num">Ganado*</th><th class="num">Balance</th></tr>'+rows+
+    '<tr><td><b>Total</b></td><td class="num"><b>'+pesos(gast)+'</b></td><td class="num"><b>'+pesos(gan)+'</b></td><td class="num"><b>'+(gan-gast>=0?'+':'−')+pesos(Math.abs(gan-gast))+'</b></td></tr></table>'+
+    '<span class="small muted">*Estimado con premios típicos'+(unk?' (más '+unk+' premio'+(unk>1?'s':'')+' que debes revisar en la tabla oficial)':'')+'. A la larga, la lotería devuelve menos de lo que se juega: juega solo lo que puedas perder.</span>'
+    :'<span class="small muted">Registra lo que compras para llevar la cuenta de cuánto gastas y cuánto ganas.</span>';
+  // 4 · Calidad de tu boleto
+  let p4='<span class="small muted">Registra tus números comprados para revisar cómo están repartidos.</span>';
+  if(nextBuy){const q=ticketQuality(nextBuy.compradas.map(g=>g.n.map(Number)));
+    p4='<span class="small muted">Boleto del '+nextBuy.fecha+': cubres <b>'+q.distinct+' de 56</b> números con '+nextBuy.compradas.length+' combinaciones (máximo posible: '+Math.min(56,nextBuy.compradas.length*6)+').</span><ul class="small" style="margin:4px 0 0;padding-left:18px">'+q.tips.map(t=>'<li>'+t+'</li>').join('')+'</ul>';}
+  // 5 · NUMAX contra el azar
   const allSug=withRes.flatMap(x=>x.sugeridas.map(g=>hitsOf(g.n,x.resultados.melate.n))), allCom=withRes.flatMap(x=>x.compradas.map(g=>hitsOf(g.n,x.resultados.melate.n)));
-  const sum=withRes.length?'<div class="play"><b>Resumen en Melate · '+withRes.length+(withRes.length===1?' sorteo':' sorteos')+' con resultado</b>'+cmpTable(allSug,allCom)+
-    '<span class="small muted">Promedio = números acertados por combinación. Con pocos sorteos estas cifras cambian mucho por pura suerte: ningún método ha demostrado superar al azar en Melate.</span></div>':'';
-  $('c-board').innerHTML=sum+ss.map((x,i)=>{
+  const p5=withRes.length?cmpTable(allSug,allCom)+'<span class="small muted">Promedio = números acertados por combinación en Melate. Con pocos sorteos estas cifras cambian mucho por pura suerte: ningún método ha demostrado superar al azar.</span>':'<span class="small muted">Cuando tengas jugadas con resultado, aquí comparamos tus aciertos contra el azar (0.64 por combinación).</span>';
+  // 6 · Probabilidades reales
+  const n=nextBuy?nextBuy.compradas.length:5, pk=1-Math.pow(1-P_WIN,n);
+  const one=p=>p>=0.01?(p*100).toFixed(1)+'%':'';
+  const lab=['','','2 aciertos (ya cobra)','3 aciertos','4 aciertos','5 aciertos','6 aciertos (bolsa)'];
+  const p6='<table class="cmp"><tr><th>Por combinación</th><th class="num">Probabilidad</th></tr>'+[2,3,4,5,6].map(k=>'<tr><td>'+lab[k]+'</td><td class="num">'+(one(PHIT[k])?one(PHIT[k])+' · ':'')+'1 en '+Math.round(1/PHIT[k]).toLocaleString('es-MX')+'</td></tr>').join('')+'</table>'+
+    '<span class="small">Con <b>'+n+' combinaciones</b>, la probabilidad de ganar algo (2 o más aciertos en alguna) es de cerca de <b>'+Math.round(pk*100)+'%</b>.</span>'+
+    '<span class="small muted">Estas probabilidades son <b>iguales para cualquier combinación</b>, sea de NUMAX o elegida a mano. Cada sorteo es independiente: lo que salió antes no cambia lo que saldrá.</span>';
+  return part(1,'Último sorteo',p1)+part(2,'Tus jugadas contra el resultado',p2)+part(3,'Gastado contra ganado',p3)+part(4,'Calidad de tu boleto',p4)+part(5,'NUMAX contra el azar',p5)+part(6,'Tus probabilidades reales',p6);}
+function renderBoard(bd){
+  board=bd&&bd.ok?bd:null; const wrap=$('c-board-wrap'); if(!board){wrap.hidden=true;return;} wrap.hidden=false;
+  const ss=board.sorteos||[]; board.sorteos=ss;
+  $('c-dash').innerHTML=dashHTML(board);
+  $('c-board-h').hidden=!ss.length;
+  $('c-board').innerHTML=ss.map((x,i)=>{
     const r=x.resultados, m=r.melate, past=!!m||x.fecha!==board.proximo;
     const res=m?['melate','revancha','revanchita'].filter(g=>r[g]).map(g=>'<div class="small">'+GAMES[g]+' · concurso <b class="num">'+r[g].c+'</b>: '+ballsHTML(r[g].n)+(r[g].a?' adicional '+ballsHTML([r[g].a],'add'):'')+'</div>').join(''):'<span class="small muted">'+(x.fecha===board.proximo?'Próximo sorteo, 9:00 PM.':'Resultado todavía no capturado.')+'</span>';
     const win=g=>['melate','revancha','revanchita'].filter(k=>r[k]&&(g.sorteos||['melate']).includes(k)).map(k=>'<span class="pill '+(hitsOf(g.n,r[k].n)>=3?'ok':'warn')+'">'+GAMES[k].slice(0,3)+' '+hitsOf(g.n,r[k].n)+'</span>').join('');
-    const com=x.compradas.map(g=>'<div class="row" style="gap:6px;flex-wrap:wrap"><span class="balls">'+g.n.map(n=>'<span class="ball sm'+(m&&Object.values(r).some(q=>q.n.includes(n))?' hit':'')+'">'+pad(n)+'</span>').join('')+'</span>'+(g.numax?'<span class="pill ok" title="Sugerida por NUMAX">NUMAX</span>':'<span class="pill" title="Elegida por ti">propia</span>')+win(g)+'</div>').join('');
+    const com=x.compradas.map(g=>'<div class="row" style="gap:6px;flex-wrap:wrap"><span class="balls">'+g.n.map(n=>'<span class="ball sm'+(m&&Object.keys(r).some(k=>(g.sorteos||['melate']).includes(k)&&r[k].n.includes(n))?' hit':'')+'">'+pad(n)+'</span>').join('')+'</span>'+(g.numax?'<span class="pill ok" title="Sugerida por NUMAX">NUMAX</span>':'<span class="pill" title="Elegida por ti">propia</span>')+win(g)+'</div>').join('');
     const ask=!x.registrado&&past?'<div class="okbox" style="margin:0"><b>¿Qué números compraste para este sorteo?</b> Regístralos para compararlos con los ganadores. <button class="btn btn-gold" data-buy="'+i+'" style="padding:6px 12px;margin-top:6px">🎟️ Registrar mis números</button></div>':'';
     return '<div class="play" id="bd-'+i+'"><div class="row" style="justify-content:space-between"><b>Sorteo del '+x.fecha+'</b>'+(x.registrado?'<button class="btn btn-ghost small" data-buy="'+i+'" style="padding:4px 10px">Editar lo que compré</button>':'')+'</div>'+res+
       (m&&(x.sugeridas.length||x.compradas.length)?cmpTable(x.sugeridas.map(g=>hitsOf(g.n,m.n)),x.compradas.map(g=>hitsOf(g.n,m.n))):'')+
