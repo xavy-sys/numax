@@ -984,10 +984,10 @@ function renderPlan(){const f=freeLeft(), b=$('g-go'), gb=$('g-bolsa');
   if(gb){const bl=bolsaLine();gb.innerHTML=bl;gb.hidden=!bl||unlimited();}
   if(unlimited()){b.textContent='🎱 ¡Generar mis 5 combinaciones!';b.className='btn btn-gold';$('plan-text').innerHTML='<b>Tu cuenta tiene acceso ilimitado.</b> Genera las combinaciones que quieras, sin costo.';updateNav();return;}
   const one=FREE_PER_REQUEST===1, u=curUser(), extra=u&&u.bonus?u.bonus:0;
-  b.textContent=f>0?'🎱 ¡Generar '+(one?'mi combinación gratis!':FREE_PER_REQUEST+' combinaciones gratis!'):'Comprar paquete de 5 combinaciones · '+mxn(payTotal());
+  b.textContent=f>0?'🎱 ¡Generar '+(one?'mi combinación gratis!':FREE_PER_REQUEST+' combinaciones gratis!'):'Comprar paquete de 5 combinaciones · '+mxn(payTotal())+' · Melate, Revancha y Revanchita';
   if(f<=0)askQuote();
   b.className='btn '+(f>0?'btn-gold':'btn-navy');
-  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">'+mxn(PACK_PRICE)+'</b> (lo mismo que una jugada de Melate + Revancha + Revanchita) más la comisión de pago.':'Ya usaste tus solicitudes gratis. <b>Paquete de 5 combinaciones:</b> '+payBreakdown()+'. Pagas con tarjeta, OXXO o transferencia SPEI. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';updateNav();}
+  $('plan-text').innerHTML=f>0?'Te quedan <b>'+f+(f===1?' solicitud gratis':' solicitudes gratis')+'</b>'+(extra?' (incluye '+extra+' que ganaste en Premios)':'')+'. Cada una te da '+(one?'1 combinación':FREE_PER_REQUEST+' combinaciones')+'. Después, cada <b>paquete de 5 combinaciones</b> cuesta <b class="num">'+mxn(PACK_PRICE)+'</b> (lo mismo que una jugada de Melate + Revancha + Revanchita) más la comisión de pago.':'Ya usaste tus solicitudes gratis. <b>Paquete de 5 combinaciones para Melate, Revancha y Revanchita:</b> '+payBreakdown()+'. Pagas con tarjeta, OXXO o transferencia SPEI. Si una combinación de NUMAX acierta 3 o más en el sorteo real, ganas solicitudes gratis extra (ver Premios).';updateNav();}
 function method(){return document.querySelector('input[name=m]:checked').value;}
 const SRC_NAME={stat:'Estadística',trend:'Tendencia',num:'Numerología',az:'Al azar'}, SRC_CLS={stat:'',trend:' tr',num:' me',az:' az'};
 function mixWhy(c){const g={};c.src.forEach(s=>(g[s.k]=g[s.k]||[]).push(s.txt));
@@ -1078,7 +1078,7 @@ function updateNav(){
   $('go-fab').hidden=!user||v==='generador'||v==='legal'||v==='privacidad';
   $('go-fab-t').textContent=done?'Generar más números':'Generar mis números';
   $('next-t').textContent=done?'¿Listo para el próximo sorteo?':'Siguiente paso: genera tus números';
-  $('next-s').textContent=unlimited()?'Tu cuenta tiene acceso ilimitado.':f>0?'Te '+(f===1?'queda 1 solicitud gratis':'quedan '+f+' solicitudes gratis')+'. Toma menos de un minuto.':'Paquete de 5 combinaciones: '+mxn(payTotal())+(PAY_Q&&PAY_Q.comision>0?' (incluye comisión de pago)':'')+'.';
+  $('next-s').textContent=unlimited()?'Tu cuenta tiene acceso ilimitado.':f>0?'Te '+(f===1?'queda 1 solicitud gratis':'quedan '+f+' solicitudes gratis')+'. Toma menos de un minuto.':'Paquete de 5 combinaciones para Melate, Revancha y Revanchita: '+mxn(payTotal())+(PAY_Q&&PAY_Q.comision>0?' (incluye comisión de pago)':'')+'.';
   $('next-a').textContent=done?'🎱 Generar más':'🎱 Generar ahora';}
 const NOT_TICKET='Esto es el servicio de combinaciones NUMAX; no es un boleto oficial de Melate. Para participar, registra tus números en un expendio autorizado de la Lotería Nacional.';
 const NOT_TICKET_SHORT='<span class="small">No es un boleto oficial: juégalos en un expendio autorizado.</span>';
