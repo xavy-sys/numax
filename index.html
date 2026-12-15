@@ -1236,7 +1236,28 @@ async function renderServerOrders(){
   const hits=js.flatMap(j=>(j.resultados||[]).flatMap(r=>r.aciertos||[]));
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(js.length),'jugadas registradas'],[hits.length?Math.max(...hits)+' de 6':'—','tu mejor resultado'],[hits.length?(hits.reduce((a,b)=>a+b,0)/hits.length).toFixed(2):'—','aciertos promedio (azar: 0.64)']]
     .map(s=>'<div class="stat"><div class="v" style="font-size:1rem;word-break:break-word">'+s[0]+'</div><div class="k">'+s[1]+'</div></div>').join('');
-  $('c-plays').innerHTML=(res.user&&res.user.admin?adminDrawHTML():'')+(js.length?js.map((p,i)=>{
+  lastPlaysUser=res.user||null; renderPlaysList();
+}
+/* ---------- Filtro por semana (14-dic-2026): por defecto solo la semana actual ---------- */
+let weekSel=null, lastPlaysUser=null; // null = semana actual; 'all' = todas
+const parseF=s=>{if(!s)return null;s=String(s);if(/^\d{4}-\d{2}-\d{2}/.test(s))return new Date(s.slice(0,10)+'T12:00:00');const q=s.split('/');return q.length===3?new Date(q[2]+'-'+q[1]+'-'+q[0]+'T12:00:00'):null;};
+const weekKey=dt=>{const d=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate(),12);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const thisWeek=()=>weekKey(new Date());
+function weekLabel(k){const a=new Date(k+'T12:00:00'),b=new Date(a);b.setDate(b.getDate()+6);const m=d=>d.toLocaleDateString('es-MX',{month:'short'}).replace('.','');
+  return (k===thisWeek()?'Esta semana · ':'')+a.getDate()+(a.getMonth()===b.getMonth()?'':' '+m(a))+' al '+b.getDate()+' '+m(b);}
+const inWeek=f=>{const w=weekSel||thisWeek();if(w==='all')return true;const d=parseF(f);return !!d&&weekKey(d)===w;};
+function weekSelectHTML(){const ks=new Set([thisWeek()]);
+  (board&&board.sorteos||[]).forEach(x=>{const d=parseF(x.iso||x.fecha);if(d)ks.add(weekKey(d));});
+  myPlays.forEach(p=>{const d=parseF(p.sorteo_fecha);if(d)ks.add(weekKey(d));});
+  const cur=weekSel||thisWeek();
+  return '<label class="row small" style="gap:8px;flex-wrap:wrap;font-weight:400;margin:0 0 8px">Ver: <select class="c-week">'+[...ks].sort().reverse().map(k=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+weekLabel(k)+'</option>').join('')+
+    '<option value="all"'+(cur==='all'?' selected':'')+'>Todas las semanas</option></select></label>';}
+document.addEventListener('change',e=>{if(!e.target.classList||!e.target.classList.contains('c-week'))return;weekSel=e.target.value===thisWeek()?null:e.target.value;if(board)renderBoard(board);renderPlaysList();});
+const emptyWeek=what=>'<p class="small muted">No hay '+what+' en esta semana. Elige otra semana arriba para consultarla.</p>';
+function renderPlaysList(){
+  const js=myPlays, res={user:lastPlaysUser}; let shown=0;
+  const list=js.map((p,i)=>{
+    if(!inWeek(p.sorteo_fecha))return ''; shown++;
     const paid=p.estado==='pagado'||p.estado==='entregado', cs=p.combinaciones||[], rs=p.resultados||[], done=rs.filter(r=>r.concurso);
     const head='<div class="row" style="justify-content:space-between"><b class="num">'+p.folio+'</b><span class="pill '+(paid?'ok':'warn')+'">'+p.estado+'</span></div>'+
       '<span class="small muted">'+new Date(p.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})+' · '+p.producto+(+p.total?' · '+mxn(+p.total):'')+'</span>'+
@@ -1246,7 +1267,8 @@ async function renderServerOrders(){
     const rows=cs.map((c,k)=>'<div class="row" style="gap:8px;flex-wrap:wrap"><span class="small muted">'+'ABCDEFGHIJ'[k]+'</span><span class="balls">'+c.map(n=>'<span class="ball sm'+(done.some(r=>r.n.includes(n))?' hit':'')+'">'+pad(n)+'</span>').join('')+'</span>'+
       done.map(r=>{const h=r.aciertos[k];return '<span class="pill '+(h>=3?'ok':'warn')+'" title="'+GAMES[r.juego]+'">'+GAMES[r.juego].slice(0,3)+' '+h+(r.adicional&&r.adicional[k]?'+A':'')+'</span>';}).join('')+'</div>').join('');
     return '<div class="play">'+head+res1+rows+
-      '<div class="row" style="gap:8px"><button class="btn btn-ghost small" data-mail="'+i+'" style="padding:6px 10px">✉️ Enviar por correo</button><span class="small" data-mail-msg="'+i+'"></span></div></div>';}).join('')
+      '<div class="row" style="gap:8px"><button class="btn btn-ghost small" data-mail="'+i+'" style="padding:6px 10px">✉️ Enviar por correo</button><span class="small" data-mail-msg="'+i+'"></span></div></div>';}).join('');
+  $('c-plays').innerHTML=(res.user&&res.user.admin?adminDrawHTML():'')+(js.length?weekSelectHTML()+(shown?list:emptyWeek('jugadas'))
     :'<p class="small muted">Todavía no tienes jugadas. Ve al Generador para hacer la primera.</p>');
 }
 let myPlays=[], board=null, pendingBuy=false;
@@ -1326,9 +1348,12 @@ function dashHTML(bd){
 function renderBoard(bd){
   board=bd&&bd.ok?bd:null; const wrap=$('c-board-wrap'); if(!board){wrap.hidden=true;return;} wrap.hidden=false;
   const ss=board.sorteos||[]; board.sorteos=ss;
+  if(pendingBuy){const d=parseF(board.proximo);if(d){const k=weekKey(d);weekSel=k===thisWeek()?null:k;}}
   $('c-dash').innerHTML=dashHTML(board);
   $('c-board-h').hidden=!ss.length;
-  $('c-board').innerHTML=ss.map((x,i)=>{
+  const vis=ss.filter(x=>inWeek(x.iso||x.fecha)).length;
+  $('c-board').innerHTML=(ss.length?weekSelectHTML()+(vis?'':emptyWeek('sorteos con jugadas')):'')+ss.map((x,i)=>{
+    if(!inWeek(x.iso||x.fecha))return '';
     const r=x.resultados, m=r.melate, past=!!m||x.fecha!==board.proximo;
     const res=m?['melate','revancha','revanchita'].filter(g=>r[g]).map(g=>'<div class="small">'+GAMES[g]+' · concurso <b class="num">'+r[g].c+'</b>: '+ballsHTML(r[g].n)+(r[g].a?' adicional '+ballsHTML([r[g].a],'add'):'')+'</div>').join(''):'<span class="small muted">'+(x.fecha===board.proximo?'Próximo sorteo, 9:00 PM.':'Resultado todavía no capturado.')+'</span>';
     const win=g=>['melate','revancha','revanchita'].filter(k=>r[k]&&(g.sorteos||['melate']).includes(k)).map(k=>'<span class="pill '+(hitsOf(g.n,r[k].n)>=3?'ok':'warn')+'">'+GAMES[k].slice(0,3)+' '+hitsOf(g.n,r[k].n)+'</span>').join('');
