@@ -579,7 +579,7 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
     <h1>Mi cuenta</h1>
     <div class="grid3" id="c-stats"></div>
     <h3>Mensajes</h3>
-    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="c-news"> Recibir el resumen semanal de NUMAX</label>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><label style="display:inline-flex;gap:8px;align-items:center;font-weight:400;width:fit-content;cursor:pointer"><input type="checkbox" id="c-news"> Recibir el resumen semanal de NUMAX</label><span class="small muted" id="c-news-msg" role="status"></span></div>
     <div id="c-board-wrap" hidden><h3>Mi tablero</h3>
     <p class="small muted" style="margin:0 0 8px">Lo que salió, lo que jugaste, cuánto llevas gastado y ganado, y tus probabilidades reales. Sin promesas: te ayuda a decidir mejor, no a adivinar.</p>
     <div id="c-dash" class="dash-grid"></div>
@@ -1208,7 +1208,11 @@ $('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('
   $('l-err').textContent='';signIn(mail);});
 $('a-demo').addEventListener('click',async()=>{const mail='demo@numax.mx',u=users();if(!u[mail]){u[mail]={name:'Usuario de ejemplo',birth:'1990-07-14',pass:await hash('numax2026'),news:true,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);}signIn(mail);});
 $('logout').addEventListener('click',()=>{logEvent('logout');user=null;store.set('session',null);store.set('token','');if(sb)sb.auth.signOut().catch(()=>{});location.hash='';gate();});
-$('c-news').addEventListener('change',()=>{const u=users();u[user].news=$('c-news').checked;saveUsers(u);if(online())api('prefs',{acepta_mensajes:$('c-news').checked});});
+$('c-news').addEventListener('change',async()=>{const on=$('c-news').checked,u=users(),msg=$('c-news-msg');u[user].news=on;saveUsers(u);
+  if(!online()){msg.textContent=on?'✓ Activado':'✓ Desactivado';return;}
+  msg.textContent='Guardando…';const r=await api('prefs',{acepta_mensajes:on});
+  if(r&&r.ok){msg.textContent=on?'✓ Guardado: recibirás el resumen cada semana.':'✓ Guardado: ya no recibirás el resumen.';}
+  else{$('c-news').checked=!on;u[user].news=!on;saveUsers(u);msg.textContent=(r&&r.error)||'No se pudo guardar. Intenta de nuevo.';}});
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
 function savePlay(ref,games,cost){const u=users();if(!user||!u[user])return;const next=draws.length?draws[draws.length-1].c+1:0;
   u[user].plays.unshift({ref,t:Date.now(),c:next,games,cost,combos:combos.map(c=>c.n),result:null});saveUsers(u);renderAccount();}
