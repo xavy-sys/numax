@@ -77,6 +77,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
+@media (min-width:720px){.tabs{flex-wrap:wrap;overflow:visible}}
+@media (max-width:719px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}}
 .tab{font:inherit;font-weight:600;font-size:.9rem;white-space:nowrap;border:0;background:transparent;color:var(--muted);padding:8px 12px;border-radius:8px;cursor:pointer;text-decoration:none}
 .tab[aria-current="page"]{background:var(--navy);color:#E8CB8A}
 :root:not([data-theme="light"]) .tab[aria-current="page"]{outline:1px solid var(--line)}
@@ -189,7 +191,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:84px}
 @media (prefers-reduced-motion:no-preference){.tab.tab-go.new:not([aria-current]){animation:pulse 1.8s ease-in-out infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(196,154,69,.55)}50%{box-shadow:0 0 0 7px rgba(196,154,69,0)}}}
 .tab.tab-more{display:none}
-.tabs .tab.sec{color:var(--muted);font-weight:500}
+.tabs .tab.sec{color:var(--muted);font-weight:500}.tabs .tab.sec[aria-current="page"]{color:#E8CB8A}
 .next{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#111827;color:#F3F4F6;border:1.5px solid var(--gold);border-radius:12px;padding:12px 14px;margin:12px 0 0}
 .next b{color:#E8CB8A;font-family:var(--f-display)}
 .next .small{color:#C9D1E0}
@@ -1447,7 +1449,7 @@ function show(){const h=location.hash.slice(1),v=views.includes(h)?h:'inicio';
   document.querySelectorAll('.view').forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));
   if(user)updateNav(); syncDataStrip();}
-window.addEventListener('hashchange',()=>{show();if(location.hash==='#cuenta'&&user)renderAccount();if(location.hash==='#premios'&&user)renderPremios();});
+window.addEventListener('hashchange',()=>{show();{const v=document.querySelector('.view:not([hidden])'),nav=$('appnav');if(v&&nav&&v.getBoundingClientRect().top>innerHeight*0.6)nav.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});}if(location.hash==='#cuenta'&&user)renderAccount();if(location.hash==='#premios'&&user)renderPremios();});
 $('h-q').addEventListener('input',renderHist); $('x-win').addEventListener('change',renderExplorer);
 
 function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige tu estilo y pulsa el botón dorado: verás caer tus bolitas una por una.</p>';}
