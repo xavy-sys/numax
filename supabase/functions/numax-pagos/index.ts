@@ -122,6 +122,9 @@ async function currentUser(req: Request): Promise<{ id: string; email: string } 
 async function confirm(p: any): Promise<string> {
   if (p.estado !== "pendiente de pago") return p.estado;
   if (!p.referencia_pago || !PAY_RE.test(p.referencia_pago)) return p.estado;
+  // Un cobro hecho con la llave de prueba no existe para la llave real (y al revés):
+  // lo tratamos como vencido para que "Pagar ahora" genere un cobro nuevo.
+  if (!!p.pago_prueba !== isTest()) return "vencido";
   const pay = await nexo("GET", `/v1/payments/${p.referencia_pago}`);
   const expected = Number(p.pago_monto_comercio);
   if (pay.status === "succeeded") {
@@ -175,7 +178,7 @@ Deno.serve(async (req) => {
       const rows = await sql`select * from numax.pedidos where user_id = ${user.id} and estado = 'pendiente de pago'
                               and referencia_pago is not null and creado_en > now() - interval '15 days' order by creado_en desc limit 10`;
       const pagados: string[] = [];
-      for (const p of rows) if ((await confirm(p)) === "pagado") pagados.push(p.folio);
+      for (const p of rows) { try { if ((await confirm(p)) === "pagado") pagados.push(p.folio); } catch (e) { console.error("numax-pagos revisar_todos", p.folio, (e as Error).message); } }
       return ok(h, { ok: true, pagados });
     }
 
