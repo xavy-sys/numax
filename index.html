@@ -77,6 +77,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
+@media (min-width:720px){.tabs{flex-wrap:wrap;overflow:visible}}
+@media (max-width:719px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}}
 .tab{font:inherit;font-weight:600;font-size:.9rem;white-space:nowrap;border:0;background:transparent;color:var(--muted);padding:8px 12px;border-radius:8px;cursor:pointer;text-decoration:none}
 .tab[aria-current="page"]{background:var(--navy);color:#E8CB8A}
 :root:not([data-theme="light"]) .tab[aria-current="page"]{outline:1px solid var(--line)}
@@ -189,7 +191,7 @@ footer{font-size:.78rem;color:var(--muted);padding-bottom:84px}
 @media (prefers-reduced-motion:no-preference){.tab.tab-go.new:not([aria-current]){animation:pulse 1.8s ease-in-out infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(196,154,69,.55)}50%{box-shadow:0 0 0 7px rgba(196,154,69,0)}}}
 .tab.tab-more{display:none}
-.tabs .tab.sec{color:var(--muted);font-weight:500}
+.tabs .tab.sec{color:var(--muted);font-weight:500}.tabs .tab.sec[aria-current="page"]{color:#E8CB8A}
 .next{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#111827;color:#F3F4F6;border:1.5px solid var(--gold);border-radius:12px;padding:12px 14px;margin:12px 0 0}
 .next b{color:#E8CB8A;font-family:var(--f-display)}
 .next .small{color:#C9D1E0}
@@ -358,9 +360,9 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
   <div class="datasrc" id="datasrc" role="status">
     <span class="pill warn" id="ds-pill">DATOS DE EJEMPLO</span>
     <span id="ds-text">Cargando…</span>
-    <label class="small" style="display:flex;gap:6px;align-items:center">Sorteo
+    <label class="small" id="ds-game" style="display:flex;gap:6px;align-items:center">Sorteo
       <select id="game"><option value="melate">Melate</option><option value="revancha" disabled>Revancha (pronto)</option><option value="revanchita" disabled>Revanchita (pronto)</option></select></label>
-    <label class="btn btn-ghost small" style="padding:6px 10px;margin-left:auto" for="csv">Cargar histórico oficial (CSV)</label>
+    <label class="btn btn-ghost small" id="ds-csv" style="padding:6px 10px;margin-left:auto" for="csv">Cargar histórico oficial (CSV)</label>
     <input type="file" id="csv" accept=".csv,text/csv" hidden>
   </div>
 
@@ -786,6 +788,13 @@ function parseCSV(txt){
   // Motor de calidad: quita concursos repetidos
   return out.filter((d,i)=>i===0||d.c!==out[i-1].c);
 }
+/* Barra de datos (15-dic-2026): NUMAX decide los datos. El usuario normal no ve "Cargar histórico" ni el
+   estado de los datos; solo ve el selector de sorteo cuando hay más de un juego con histórico. Admin ve todo. */
+function syncDataStrip(){
+  const u=user&&users()[user], admin=!!(u&&u.admin), demo=src==='demo';
+  const multi=[...$('game').options].filter(o=>!o.disabled).length>1;
+  $('ds-csv').hidden=!admin; $('ds-pill').hidden=$('ds-text').hidden=!(admin||demo); $('ds-game').hidden=!multi;
+  $('datasrc').hidden=!(admin||demo||multi);}
 function setData(list,kind,label){
   draws=list; src=kind;
   const pill=$('ds-pill');
@@ -793,7 +802,7 @@ function setData(list,kind,label){
     $('ds-text').textContent='Melate: 600 sorteos simulados al azar para mostrar cómo funciona. Carga el histórico oficial para ver datos reales.';}
   else{pill.className='pill ok';pill.textContent='DATOS CARGADOS';
     $('ds-text').textContent=GAMES[game]+': '+fmt(list.length)+' sorteos de '+label+' (concursos '+list[0].c+' a '+list[list.length-1].c+').';}
-  renderAll();
+  syncDataStrip(); renderAll();
 }
 $('csv').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
@@ -1162,7 +1171,7 @@ async function hash(t){try{const b=await crypto.subtle.digest('SHA-256',new Text
 const users=()=>store.get('users',{}), saveUsers=u=>store.set('users',u);
 function age(iso){const b=new Date(iso+'T12:00:00'),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a;}
 function logEvent(type){const u=users();if(!user||!u[user])return;(u[user].events=u[user].events||[]).push({t:Date.now(),type});u[user].last=Date.now();if(type==='login')u[user].logins=(u[user].logins||0)+1;saveUsers(u);}
-function signIn(mail){user=mail;store.set("session",mail);logEvent("login");gate();payReturn();}
+function signIn(mail){user=mail;store.set("session",mail);logEvent("login");gate();payReturn();syncDataStrip();}
 function gate(){
   const u=users(), on=!!(user&&u[user]);
   $('auth').hidden=on; $('appnav').hidden=!on; $('appmain').hidden=!on; $('who').hidden=!on;
@@ -1190,7 +1199,7 @@ $('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-
   }
   const u=users(); if(u[mail]) return er.textContent='Ya existe una cuenta con ese correo. Usa "Entrar".';
   u[mail]={name,birth,pass:await hash(pass),news:$('r-news').checked,created:Date.now(),logins:0,plays:[],events:[]};saveUsers(u);er.textContent='';signIn(mail);});
-function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes,unlimited:!!su.ilimitado,bonus:su.gratis_extra||0},su.fecha_nacimiento?{birth:su.fecha_nacimiento}:{});saveUsers(u);
+function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes,unlimited:!!su.ilimitado,admin:!!su.admin,bonus:su.gratis_extra||0},su.fecha_nacimiento?{birth:su.fecha_nacimiento}:{});saveUsers(u);
   if(su.limite_mensual!==undefined){$('r-lim').value=su.limite_mensual;store.set('limit',su.limite_mensual);}}
 $('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('l-mail').value.trim().toLowerCase(),u=users();
   if(online()){$('l-err').textContent='Entrando…';const res=await api('login',{correo:mail,password:$('l-pass').value});
@@ -1231,7 +1240,7 @@ async function renderServerOrders(){
   $('c-plays').innerHTML='<p class="small muted">Cargando tus jugadas…</p>';
   const [res,bd]=await Promise.all([api('myPlays',{}),api('board',{})]); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
   renderBoard(bd);
-  if(res.user){cacheServerUser(res.user);renderPlan();}
+  if(res.user){cacheServerUser(res.user);renderPlan();syncDataStrip();}
   const js=res.jugadas||[]; myPlays=js;
   const hits=js.flatMap(j=>(j.resultados||[]).flatMap(r=>r.aciertos||[]));
   $('c-stats').innerHTML=[[users()[user].name,'cuenta de '+user],[fmt(js.length),'jugadas registradas'],[hits.length?Math.max(...hits)+' de 6':'—','tu mejor resultado'],[hits.length?(hits.reduce((a,b)=>a+b,0)/hits.length).toFixed(2):'—','aciertos promedio (azar: 0.64)']]
@@ -1439,8 +1448,8 @@ const views=['inicio','historial','explorador','generador','evaluacion','respons
 function show(){const h=location.hash.slice(1),v=views.includes(h)?h:'inicio';
   document.querySelectorAll('.view').forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll('.tab').forEach(t=>t.toggleAttribute('aria-current',false)||t.dataset.v===v&&t.setAttribute('aria-current','page'));
-  if(user)updateNav();}
-window.addEventListener('hashchange',()=>{show();if(location.hash==='#cuenta'&&user)renderAccount();if(location.hash==='#premios'&&user)renderPremios();});
+  if(user)updateNav(); syncDataStrip();}
+window.addEventListener('hashchange',()=>{show();{const v=document.querySelector('.view:not([hidden])'),nav=$('appnav');if(v&&nav&&v.getBoundingClientRect().top>innerHeight*0.6)nav.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});}if(location.hash==='#cuenta'&&user)renderAccount();if(location.hash==='#premios'&&user)renderPremios();});
 $('h-q').addEventListener('input',renderHist); $('x-win').addEventListener('change',renderExplorer);
 
 function renderAll(){renderHist();renderExplorer();evaluate();renderPlan();renderLimit();if(!$('g-out').innerHTML)$('g-out').innerHTML='<p class="small muted">Elige tu estilo y pulsa el botón dorado: verás caer tus bolitas una por una.</p>';}
@@ -1470,7 +1479,7 @@ async function loadGame(g){
   return cache[g]=d;
 }
 loadGame('melate').then(d=>{d?setData(d.list,d.kind,d.label):setData(demoData(),'demo');})
-  .then(()=>Promise.all(['revancha','revanchita'].map(g=>loadGame(g).then(d=>{if(d){const o=$('game').querySelector('option[value="'+g+'"]');o.disabled=false;o.textContent=GAMES[g];}}))));
+  .then(()=>Promise.all(['revancha','revanchita'].map(g=>loadGame(g).then(d=>{if(d){const o=$('game').querySelector('option[value="'+g+'"]');o.disabled=false;o.textContent=GAMES[g];}}))).then(syncDataStrip));
 $('game').addEventListener('change',async e=>{const g=e.target.value,d=await loadGame(g);
   if(!d){e.target.value=game;return;} game=g;setData(d.list,d.kind,d.label);});
 
