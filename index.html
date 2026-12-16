@@ -1007,7 +1007,11 @@ function payBreakdown(){return PAY_Q&&PAY_Q.comision>0?'Paquete <span class="num
 function payLoader(on,msg){const el=$('pay-loader');if(!el)return;const v=el.querySelector('video');
   if(on){$('pay-loader-msg').textContent=msg||'Preparando tu pago seguro…';el.hidden=false;document.body.style.overflow='hidden';if(v){try{v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}}
   else{el.hidden=true;document.body.style.overflow='';if(v)v.pause();}}
-window.addEventListener('pageshow',e=>{if(e.persisted)payLoader(false);}); // al volver con el botón Atrás
+window.addEventListener('pageshow',e=>{if(e.persisted)payLoader(false);});
+/* Loader NUMAX para cualquier espera del servidor: aparece si tarda más de 0.25 s, así nunca hay un silencio sin respuesta. */
+let busyN=0;
+async function busy(msg,p){busyN++;const t=setTimeout(()=>{if(busyN>0)payLoader(true,msg);},250);
+  try{return await p;}finally{clearTimeout(t);busyN=Math.max(0,busyN-1);if(!busyN)payLoader(false);}} // al volver con el botón Atrás
 function bolsaLine(){let b=null;try{b=bolsaNow;}catch(e){return '';}
   if(!b||!b.melate)return '';
   return '💰 <b>En juego'+(b.fecha?' el '+b.fecha:'')+':</b> Melate <b class="num">'+money(b.melate)+'</b>'+(b.revancha?' · Revancha <b class="num">'+money(b.revancha)+'</b>':'')+(b.revanchita?' · Revanchita <b class="num">'+money(b.revanchita)+'</b>':'');}
@@ -1099,7 +1103,7 @@ async function sendMail(folio,list,games,fecha,btn,msg){
   const manual=()=>{msg.querySelector('[data-mailto]')&&(msg.querySelector('[data-mailto]').onclick=e=>{e.preventDefault();mailtoPlay(folio,list,games,fecha);});};
   if(!online()||!folio){mailtoPlay(folio,list,games,fecha);return;}
   const o=btn.textContent;btn.disabled=true;btn.textContent='✉️ Enviando…';mailMsg(msg,'warn','Enviando tu jugada por correo…');
-  const r=await api('mail',{folio});btn.disabled=false;btn.textContent=o;
+  const r=await busy('Enviando tu jugada a tu correo…',api('mail',{folio}));btn.disabled=false;btn.textContent=o;
   if(r.ok){mailMsg(msg,'ok','✓ Correo enviado a '+r.correo+'. Si no lo ves en unos minutos, revisa Spam o Promociones.');btn.textContent='✓ Correo enviado';setTimeout(()=>{btn.textContent=o;},4000);return;}
   if(r.code==='no_mail'){mailMsg(msg,'bad','✗ No se envió: el correo automático de NUMAX todavía no está activado. Usa "Copiar mi jugada" o <a href="#" data-mailto>ábrela en tu app de correo</a>.');manual();return;}
   mailMsg(msg,'bad','✗ No se envió el correo. '+(r.error||'Intenta de nuevo en un momento.'));}
@@ -1131,7 +1135,7 @@ async function go(){
   const m=method(), f=freeLeft(), box=$('b-res'), btn=$('g-go'); box.hidden=true;
   if(f>0){
     const list=genList(m,unlimited()?PACK:FREE_PER_REQUEST); let ref; curFolio='';
-    if(online()){btn.disabled=true;const res=await api('free',{combinaciones:list.map(c=>c.n),metodo:m});btn.disabled=false;
+    if(online()){btn.disabled=true;const res=await busy('Preparando tus combinaciones…',api('free',{combinaciones:list.map(c=>c.n),metodo:m}));btn.disabled=false;
       if(!res.ok){box.hidden=false;box.className='badbox';box.innerHTML='<b>No pudimos entregarte tus combinaciones.</b> '+res.error;return;}
       const u=users();u[user].freeLeft=res.gratis_restantes;u[user].unlimited=!!res.ilimitado;saveUsers(u);ref=res.folio;curFolio=res.folio;}
     else{const u=users();u[user].freeUsed=(u[user].freeUsed||0)+1;saveUsers(u);ref='GRATIS-'+Date.now().toString(36).toUpperCase();combos=list;savePlay(ref,['Gratis'],0);}
@@ -1235,7 +1239,7 @@ $('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-
   if(!$('r-priv').checked) return er.textContent='Para crear tu cuenta necesitas aceptar el aviso de privacidad.';
   if(online()){
     const btn=e.submitter||$('f-reg').querySelector('button[type=submit]');btn.disabled=true;er.textContent='Creando tu cuenta…';
-    const res=await api('register',{nombre:name,correo:mail,password:pass,fecha_nacimiento:birth,acepta_privacidad:true,acepta_mensajes:$('r-news').checked});
+    const res=await busy('Creando tu cuenta…',api('register',{nombre:name,correo:mail,password:pass,fecha_nacimiento:birth,acepta_privacidad:true,acepta_mensajes:$('r-news').checked}));
     btn.disabled=false; if(!res.ok) return er.textContent=res.error;
     store.set('token',res.token); cacheServerUser(res.user); {const uu=users();if(uu[mail]&&!uu[mail].birth){uu[mail].birth=birth;saveUsers(uu);}} er.textContent=''; return signIn(mail);
   }
@@ -1244,7 +1248,7 @@ $('f-reg').addEventListener('submit',async e=>{e.preventDefault();const er=$('r-
 function cacheServerUser(su){const u=users();u[su.correo]=Object.assign(u[su.correo]||{plays:[],events:[],created:Date.now()},{name:su.nombre,news:su.acepta_mensajes,logins:su.ingresos,server:true,freeLeft:su.gratis_restantes,unlimited:!!su.ilimitado,admin:!!su.admin,bonus:su.gratis_extra||0},su.fecha_nacimiento?{birth:su.fecha_nacimiento}:{});saveUsers(u);
   if(su.limite_mensual!==undefined){$('r-lim').value=su.limite_mensual;store.set('limit',su.limite_mensual);}}
 $('f-log').addEventListener('submit',async e=>{e.preventDefault();const mail=$('l-mail').value.trim().toLowerCase(),u=users();
-  if(online()){$('l-err').textContent='Entrando…';const res=await api('login',{correo:mail,password:$('l-pass').value});
+  if(online()){$('l-err').textContent='Entrando…';const res=await busy('Entrando a tu cuenta…',api('login',{correo:mail,password:$('l-pass').value}));
     if(!res.ok) return $('l-err').textContent=res.error; store.set('token',res.token);cacheServerUser(res.user);$('l-err').textContent='';return signIn(mail);}
   if(!u[mail]||u[mail].pass!==await hash($('l-pass').value)) return $('l-err').textContent='El correo o la contraseña no coinciden.';
   $('l-err').textContent='';signIn(mail);});
@@ -1252,7 +1256,7 @@ $('a-demo').addEventListener('click',async()=>{const mail='demo@numax.mx',u=user
 $('logout').addEventListener('click',()=>{logEvent('logout');user=null;store.set('session',null);store.set('token','');if(sb)sb.auth.signOut().catch(()=>{});location.hash='';gate();});
 $('c-news').addEventListener('change',async()=>{const on=$('c-news').checked,u=users(),msg=$('c-news-msg');u[user].news=on;saveUsers(u);
   if(!online()){msg.textContent=on?'✓ Activado':'✓ Desactivado';return;}
-  msg.textContent='Guardando…';const r=await api('prefs',{acepta_mensajes:on});
+  msg.textContent='Guardando…';const r=await busy('Guardando…',api('prefs',{acepta_mensajes:on}));
   if(r&&r.ok){msg.textContent=on?'✓ Guardado: recibirás el resumen cada semana.':'✓ Guardado: ya no recibirás el resumen.';}
   else{$('c-news').checked=!on;u[user].news=!on;saveUsers(u);msg.textContent=(r&&r.error)||'No se pudo guardar. Intenta de nuevo.';}});
 let limTimer=0;$('r-lim').addEventListener('change',()=>{if(!online())return;clearTimeout(limTimer);limTimer=setTimeout(()=>api('prefs',{limite_mensual:+$('r-lim').value||0}),400);});
@@ -1284,7 +1288,7 @@ async function payReturn(){
 }
 async function renderServerOrders(){
   $('c-plays').innerHTML='<p class="small muted">Cargando tus jugadas…</p>';
-  const [res,bd]=await Promise.all([api('myPlays',{}),api('board',{})]); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
+  const [res,bd]=await busy('Cargando tus jugadas…',Promise.all([api('myPlays',{}),api('board',{})])); if(!res.ok){$('c-plays').innerHTML='<p class="small">'+res.error+'</p>';return;}
   renderBoard(bd);
   if(res.user){cacheServerUser(res.user);renderPlan();syncDataStrip();}
   const js=res.jugadas||[]; myPlays=js;
@@ -1439,9 +1443,9 @@ async function saveBuy(i,none){const x=board.sorteos[i], box=document.querySelec
       if(!v.length)continue; if(v.length!==6||new Set(v).size!==6||v.some(n=>!(n>=1&&n<=56))){msg.textContent='Cada combinación necesita 6 números distintos del 1 al 56.';return;} list.push(v);}
     if(!list.length){msg.textContent='Marca o escribe al menos una combinación, o pulsa "No compré esta vez".';return;}}
   const sg=['melate'].concat(box.querySelector('.bf-rev').checked?['revancha']:[],box.querySelector('.bf-revta').checked?['revanchita']:[]);
-  msg.textContent='Guardando…'; const r=await api('buy',{fecha:x.iso,combinaciones:list,sorteos:sg});
+  msg.textContent='Guardando…'; const r=await busy('Guardando tus números…',api('buy',{fecha:x.iso,combinaciones:list,sorteos:sg}));
   if(!r.ok){msg.textContent=r.error||'No se pudo guardar.';return;}
-  renderBoard(await api('board',{})); const k=board.sorteos.findIndex(y=>y.iso===x.iso); const el=$('bd-'+(k<0?0:k)); if(el)el.scrollIntoView({block:'center'});}
+  renderBoard(await busy('Actualizando tu tablero…',api('board',{}))); const k=board.sorteos.findIndex(y=>y.iso===x.iso); const el=$('bd-'+(k<0?0:k)); if(el)el.scrollIntoView({block:'center'});}
 $('c-board').addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(b){openBuy(+b.dataset.buy);return;}
   const sv=e.target.closest('.bf-save');if(sv){saveBuy(+sv.dataset.i,false);return;} const nn=e.target.closest('.bf-none');if(nn)saveBuy(+nn.dataset.i,true);});
 $('o-buy').addEventListener('click',()=>{pendingBuy=true;location.hash='#cuenta';});
@@ -1457,7 +1461,7 @@ $('c-plays').addEventListener('click',async e=>{
   const m=e.target.closest('[data-mail]');
   if(m){const p=myPlays[+m.dataset.mail];if(p)sendMail(p.folio,p.combinaciones||[],p.sorteos||['melate'],p.sorteo_fecha,m,document.querySelector('[data-mail-msg="'+m.dataset.mail+'"]'));return;}
   if(e.target.id==='ad-go'){const nums=[...document.querySelectorAll('.ad-n')].map(x=>+x.value), msg=$('ad-msg');
-    msg.textContent='Guardando…';const r=await api('loadDraw',{juego:$('ad-j').value,concurso:+$('ad-c').value,fecha:$('ad-f').value,numeros:nums,adicional:+$('ad-a').value||null});
+    msg.textContent='Guardando…';const r=await busy('Guardando el resultado…',api('loadDraw',{juego:$('ad-j').value,concurso:+$('ad-c').value,fecha:$('ad-f').value,numeros:nums,adicional:+$('ad-a').value||null}));
     msg.textContent=r.ok?'✓ Guardado '+GAMES[r.juego]+' '+r.concurso+'.':(r.error||'No se pudo guardar.');if(r.ok)setTimeout(renderServerOrders,900);}
 });
 function renderAccount(){
@@ -1483,7 +1487,7 @@ async function renderPremios(){
   if(!online()){$('p-last').innerHTML=src==='demo'?'Datos de ejemplo.':lastDrawHTML(draws[draws.length-1]);
     $('p-list').innerHTML='<p class="small muted">En el prototipo no hay premios reales. Cuando la app está conectada a tu registro, aquí aparecen tus aciertos.</p>';return;}
   $('p-list').innerHTML='<p class="small muted">Cargando tus premios…</p>';
-  const res=await api('myRewards',{}); if(!res.ok){$('p-list').innerHTML='<p class="small">'+(res.error||'No pudimos cargar tus premios.')+'</p>';return;}
+  const res=await busy('Cargando tus premios…',api('myRewards',{})); if(!res.ok){$('p-list').innerHTML='<p class="small">'+(res.error||'No pudimos cargar tus premios.')+'</p>';return;}
   if(res.reglas&&res.reglas.length)$('p-rules').innerHTML=res.reglas.map(r=>'<tr><td class="num">'+r.aciertos+' de 6</td><td>'+r.premio+'</td></tr>').join('');
   $('p-last').innerHTML=lastDrawHTML(res.ultimo);
   $('p-list').innerHTML=res.premios.length?res.premios.map(p=>'<div class="play"><div class="row" style="justify-content:space-between"><b>Concurso '+p.concurso+' · '+p.aciertos+' aciertos</b><span class="pill '+(p.estado==='otorgado'?'ok':'warn')+'">'+p.estado+'</span></div><span class="balls">'+String(p.combinacion).split('-').map(n=>'<span class="ball sm">'+n+'</span>').join('')+'</span><span class="small muted">'+p.premio+' · folio '+p.folio+(p.estado==='por verificar'?' · Te escribiremos al correo de tu cuenta para pedirte la foto de tu boleto.':'')+'</span></div>').join(''):'<p class="small muted">Aún no tienes premios. Cada combinación que recibes participa en el sorteo siguiente.</p>';
