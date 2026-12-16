@@ -77,8 +77,13 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 .mb-b .pz{font-size:.68rem;font-weight:700;color:#111827;background:#E8CB8A;border-radius:999px;padding:1px 7px;margin-left:6px;letter-spacing:0;text-transform:none}
 .mb-b small{font-size:.72rem;color:#C9D1E0;margin-top:2px}
 .mb-b.pend b{font-size:.95rem;color:#C9D1E0;font-weight:700}
-.mb-total{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;background:rgba(17,24,39,.08);border:1px dashed rgba(17,24,39,.35);border-radius:10px;padding:7px 10px;font-size:.86rem;color:#111827}
-.mb-total b{font-family:var(--f-display);font-weight:900;font-size:1.15rem}
+.mb-3{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mb-3 .mb-b{padding:7px 8px}
+.mb-3 .mb-b span{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:.62rem}
+.mb-3 .mb-b .pz{margin-left:0;font-size:.64rem}
+.mb-3 .mb-b b{font-size:1.15rem;line-height:1.05;margin-top:3px}
+.mb-3 .mb-b b i{display:block;font-style:normal;font-size:.68rem;font-weight:600;color:#C9D1E0;letter-spacing:.02em}
+.mb-3 .mb-b.top{outline:2px solid #E8CB8A}
 .mb-cd{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .mb-cd .lbl{font-family:var(--f-display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#3A2A08}
 .mb-cd .t{display:flex;gap:4px}
@@ -324,10 +329,12 @@ details.fold.honest{border-left:4px solid var(--gold);background:var(--warn-bg)}
       <p class="mb-info">Elige 6 números del 1 al 56. Próximo sorteo: <b id="next-draw">miércoles 9:00 PM</b></p>
       <div class="mb-cd" id="b-cd" aria-label="Tiempo para el próximo sorteo"><span class="lbl">Faltan</span><span class="t" id="b-cd-t"></span></div>
       <div class="mb-bolsa" id="bolsa" hidden>
-        <div class="mb-b main"><span id="b-title">Bolsa Melate</span><b id="b-melate">—</b></div>
-        <div class="mb-b" id="b-rev-box"><span>Revancha<em class="pz">+$10</em></span><b id="b-revancha">—</b><small>mismos números</small></div>
-        <div class="mb-b" id="b-revta-box"><span>Revanchita<em class="pz">+$5</em></span><b id="b-revanchita">—</b><small>mismos números</small></div>
-        <div class="mb-total" id="b-total" hidden><span>Una combinación en los 3 sorteos:</span><b id="b-total-v"></b></div>
+        <div class="mb-b main"><span id="b-title">En juego en el próximo sorteo</span><b id="b-main">—</b><small id="b-main-sub">Melate + Revancha + Revanchita, con los mismos 6 números</small></div>
+        <div class="mb-3">
+          <div class="mb-b" id="b-mel-box"><span>Melate<em class="pz">$15</em></span><b id="b-melate">—</b></div>
+          <div class="mb-b" id="b-rev-box"><span>Revancha<em class="pz">+$10</em></span><b id="b-revancha">—</b></div>
+          <div class="mb-b" id="b-revta-box"><span>Revanchita<em class="pz">+$5</em></span><b id="b-revanchita">—</b></div>
+        </div>
       </div>
       <a class="mb-cta" href="#generador" id="b-cta">🎱 <span id="b-cta-t">Quiero mis números para este sorteo</span></a>
       <p class="mb-honest">Todos tienen la misma probabilidad. NUMAX te ayuda a que, si ganas, <b>no la compartas</b>. +18 · Juega con responsabilidad.</p>
@@ -1519,7 +1526,7 @@ loadGame('melate').then(d=>{d?setData(d.list,d.kind,d.label):setData(demoData(),
 $('game').addEventListener('change',async e=>{const g=e.target.value,d=await loadGame(g);
   if(!d){e.target.value=game;return;} game=g;setData(d.list,d.kind,d.label);});
 
-/* ---------- Bolsa del próximo sorteo (la escribes en la tabla numax.bolsa de Supabase) ---------- */
+/* ---------- Bolsa del próximo sorteo (tabla numax.bolsa; se llena sola cada hora desde los CSV oficiales de Lotería Nacional: numax.fuente_ciclo) ---------- */
 /* La cifra sube de 0 al monto (sin animación si el usuario pidió menos movimiento) */
 function countUp(el,to){const calmM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(calmM||!window.requestAnimationFrame){el.textContent=money(to);return;}
@@ -1546,18 +1553,20 @@ function showBolsa(b){
   // El sorteo es a las 9:00 PM hora del centro de México (UTC-6) = 03:00 UTC del día siguiente.
   if(m&&Date.now()>Date.UTC(+m[3],+m[2]-1,+m[1]+1,3,0)){$('bolsa').hidden=true;
     note.innerHTML=off+' La bolsa del siguiente sorteo se publica pronto; mientras, consúltala en <a href="https://www.loterianacional.gob.mx/Melate/Resultados" target="_blank" rel="noopener">loterianacional.gob.mx</a>.';return;}
-  $('b-title').textContent='Bolsa Melate'+(b.concurso?' · concurso '+b.concurso:'');
-  $('b-melate').textContent=money(b.melate);
-  countUp($('b-melate'),b.melate);
-  $('b-revancha').textContent=b.revancha?money(b.revancha):'por publicar';$('b-rev-box').classList.toggle('pend',!b.revancha);
-  $('b-revanchita').textContent=b.revanchita?money(b.revanchita):'por publicar';$('b-revta-box').classList.toggle('pend',!b.revanchita);
-  const tot=b.melate+(b.revancha||0)+(b.revanchita||0);
-  $('b-total').hidden=!(b.revancha||b.revanchita); $('b-total-v').textContent=money(tot);
-  $('b-cta-t').textContent='Mis números para los '+money(b.melate);
-  $('auth-hook').innerHTML='🎁 Crea tu cuenta y recibe <b>3 combinaciones gratis</b> para el sorteo de <b>'+money(b.melate)+'</b>'+(b.fecha?' del '+b.fecha:'')+'.';
+  // Cada sorteo tiene su bolsa; la cifra grande es la suma (lo que anuncian los medios), y abajo el desglose.
+  const tot=b.melate+(b.revancha||0)+(b.revanchita||0), all3=!!(b.revancha&&b.revanchita);
+  const tile=x=>x?(x>=1e6?'$'+(x/1e6).toLocaleString('es-MX',{maximumFractionDigits:1})+'<i>millones</i>':'$'+fmt(x)):'<i>por publicar</i>';
+  $('b-title').textContent=(all3?'En juego':'Bolsa Melate')+(b.concurso?' · concurso '+b.concurso:'');
+  $('b-main-sub').textContent=all3?'Suma de las 3 bolsas: Melate + Revancha + Revanchita, con los mismos 6 números':'Revancha y Revanchita, por publicar';
+  countUp($('b-main'),all3?tot:b.melate);
+  $('b-melate').innerHTML=tile(b.melate);$('b-revancha').innerHTML=tile(b.revancha);$('b-revanchita').innerHTML=tile(b.revanchita);
+  $('b-rev-box').classList.toggle('pend',!b.revancha);$('b-revta-box').classList.toggle('pend',!b.revanchita);
+  {const mx=Math.max(b.melate,b.revancha||0,b.revanchita||0);[['b-mel-box',b.melate],['b-rev-box',b.revancha],['b-revta-box',b.revanchita]].forEach(([id,v])=>$(id).classList.toggle('top',all3&&v===mx));}
+  $('b-cta-t').textContent='Mis números para los '+money(all3?tot:b.melate);
+  $('auth-hook').innerHTML='🎁 Crea tu cuenta y recibe <b>3 combinaciones gratis</b> para el sorteo de <b>'+money(all3?tot:b.melate)+'</b>'+(b.fecha?' del '+b.fecha:'')+'.';
   if(m)drawAt=Date.UTC(+m[3],+m[2]-1,+m[1]+1,3,0);
   $('bolsa').hidden=false; bolsaNow=b; if(!$('g-offer').hidden)renderOffer(); renderPlan();
-  note.innerHTML='Bolsas estimadas por la Lotería Nacional'+(m?' para el sorteo del '+b.fecha:'')+'. Melate solo: $15; con Revancha $25; con las tres $30.';
+  note.innerHTML='Bolsas publicadas por la Lotería Nacional'+(m?' para el sorteo del '+b.fecha:'')+' (se actualizan solas después de cada sorteo). Para jugar por las 3 bolsas marca Revancha y Revanchita en tu boleto: $30 por combinación; Melate solo, $15.';
 }
 if(online())api('bolsa',{}).then(r=>showBolsa(r&&r.ok?r.bolsa:null)).catch(()=>showBolsa(null));else showBolsa(null);
 })();
