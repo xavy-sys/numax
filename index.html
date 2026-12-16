@@ -1660,5 +1660,119 @@ if(online())api('bolsa',{}).then(r=>showBolsa(r&&r.ok?r.bolsa:null)).catch(()=>s
   window.addEventListener('pagehide',function(){tick();});
 })();
 </script>
+<!-- ---------- Asistente NUMAX (ayuda por chat; solo explica cómo usar la app) ---------- -->
+<style>
+#ia-fab{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:16;display:inline-flex;align-items:center;gap:7px;padding:10px 15px 10px 11px;border-radius:99px;border:1.5px solid #C49A45;background:#111827;color:#E8CB8A;font:600 .9rem/1 var(--f-body,system-ui),sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer}
+#ia-fab b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(180deg,#E2C07A,#C49A45);color:#22180A;font-size:.95rem}
+#ia-fab[hidden],#ia-box[hidden]{display:none}
+#ia-box{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100dvh - 24px));display:flex;flex-direction:column;background:#0f172a;color:#F3F4F6;border:1.5px solid #C49A45;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.45);overflow:hidden}
+#ia-box header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#111827;border-bottom:1px solid #2a3550}
+#ia-box header img{width:30px;height:30px}
+#ia-box header div{flex:1;line-height:1.2}
+#ia-box header b{color:#E8CB8A;font-family:var(--f-display,inherit)}
+#ia-box header small{display:block;color:#A3AEC2;font-size:.72rem}
+#ia-x{background:transparent;border:0;color:#A3AEC2;font-size:1.3rem;cursor:pointer;padding:4px 8px}
+#ia-log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:.9rem;line-height:1.4}
+.ia-m{max-width:88%;padding:8px 11px;border-radius:12px;white-space:normal;overflow-wrap:anywhere}
+.ia-m.bot{align-self:flex-start;background:#1C2740;border-bottom-left-radius:4px}
+.ia-m.yo{align-self:flex-end;background:linear-gradient(180deg,#E2C07A,#C49A45);color:#22180A;border-bottom-right-radius:4px}
+.ia-m a{color:#E8CB8A;font-weight:600}
+.ia-m.err{background:#3b1d1d;color:#FECACA}
+.ia-wait{display:flex;align-items:center;gap:8px;color:#C9D1E0}
+.ia-wait video{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#0b1120}
+#ia-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}
+#ia-chips button{font:inherit;font-size:.78rem;padding:6px 10px;border-radius:99px;border:1px solid #C49A45;background:transparent;color:#E8CB8A;cursor:pointer}
+#ia-f{display:flex;gap:6px;padding:10px;border-top:1px solid #2a3550;background:#111827}
+#ia-q{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border-radius:10px;border:1px solid #2a3550;background:#0b1120;color:#F3F4F6}
+#ia-f button{font:inherit;font-weight:700;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(180deg,#E2C07A,#C49A45);color:#22180A;cursor:pointer}
+#ia-f button:disabled{opacity:.5;cursor:default}
+#ia-legal{font-size:.68rem;color:#8b96ab;padding:0 12px 8px;margin:0}
+.ia-s{display:none}
+@media (max-width:520px){#ia-fab .ia-l{display:none}#ia-fab .ia-s{display:inline}#ia-fab{padding:8px 13px 8px 8px}#ia-box{left:6px;right:6px;width:auto;bottom:6px;height:calc(100dvh - 12px - env(safe-area-inset-top,0px))}}
+</style>
+<button id="ia-fab" type="button" aria-haspopup="dialog" aria-controls="ia-box"><b aria-hidden="true">?</b><span class="ia-l">¿Dudas? Pregúntale a NUMAX</span><span class="ia-s">Ayuda</span></button>
+<div id="ia-box" role="dialog" aria-modal="false" aria-label="Asistente NUMAX" hidden>
+  <header><img src="logo.svg" alt=""><div><b>Asistente NUMAX</b><small>Te explico cómo usar la app</small></div><button id="ia-x" type="button" aria-label="Cerrar ayuda">✕</button></header>
+  <div id="ia-log" aria-live="polite"></div>
+  <div id="ia-chips"></div>
+  <p id="ia-legal">Respuestas automáticas con IA; pueden tener errores. No elige números ni cambia tu probabilidad. No escribas contraseñas ni datos de tarjeta.</p>
+  <form id="ia-f" autocomplete="off"><input id="ia-q" maxlength="800" placeholder="Escribe tu duda…" aria-label="Tu pregunta"><button type="submit" id="ia-send">Enviar</button></form>
+</div>
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i);};
+var fab=$('ia-fab'),box=$('ia-box'),log=$('ia-log'),form=$('ia-f'),q=$('ia-q'),send=$('ia-send'),chips=$('ia-chips');
+var KEY='numax.ia.chat', hist=[], busy=false;
+try{hist=JSON.parse(sessionStorage.getItem(KEY)||'[]')||[];}catch(e){hist=[];}
+function save(){try{sessionStorage.setItem(KEY,JSON.stringify(hist.slice(-20)));}catch(e){}}
+var VIEWS=['generador','cuenta','premios','inicio','historial','explorador','evaluacion','responsable','legal','privacidad'];
+var OFICIALES=['https://www.miloteria.mx','https://miloteria.mx','https://www.loterianacional.gob.mx'];
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+/* Formato mínimo y seguro: **negritas**, [texto](#pestaña), saltos de línea. */
+function fmt(t){
+  var h=esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  h=h.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,function(m,txt,url){
+    var u=url.replace(/&amp;/g,'&');
+    if(u.charAt(0)==='#'&&VIEWS.indexOf(u.slice(1))>=0)return '<a href="'+u+'" data-ia-go>'+txt+'</a>';
+    if(OFICIALES.some(function(o){return u.indexOf(o)===0;}))return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+txt+' ↗</a>';
+    return txt;});
+  return h.replace(/\n/g,'<br>');
+}
+function add(role,text,cls){var d=document.createElement('div');d.className='ia-m '+(role==='user'?'yo':'bot')+(cls?' '+cls:'');d.innerHTML=role==='user'?esc(text):fmt(text);log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
+var HOLA='¡Hola! Soy el asistente de NUMAX. Te explico cómo generar tus números, comprar un paquete, llenar tu boleto o ver tus aciertos. ¿En qué te ayudo?';
+var SUG=['¿Cómo genero mis números?','¿Cuánto cuesta?','Pagué y no veo mis combinaciones','¿Cómo lleno el boleto?','¿Qué son los Premios NUMAX?','¿NUMAX me hace ganar más?'];
+function render(){log.innerHTML='';add('assistant',HOLA);hist.forEach(function(m){add(m.role,m.content);});
+  chips.innerHTML=hist.length?'':SUG.map(function(s){return '<button type="button">'+esc(s)+'</button>';}).join('');}
+/* Respuestas guardadas: se usan si la IA no está disponible (sin llave, sin internet o tope del día). */
+var FAQ=[
+ [/(no (veo|aparecen|me llegan?)|pagu[eé]|pago|pagar|oxxo|tarjeta|spei)/i,'Los paquetes se pagan en NexoPay, el pago seguro de JVSys: tarjeta, OXXO o transferencia SPEI. Cuando se aprueba, tus 5 combinaciones aparecen en [Mi cuenta](#cuenta). Con tarjeta suele ser inmediato (si no, vuelve a abrir Mi cuenta en un minuto); en OXXO puede tardar unas horas. Si el pago no se completó, no se te cobró: usa el botón **Pagar ahora** de tu pedido.'],
+ [/(probabilidad|ganar m[aá]s|garantiz|seguro gano|funciona)/i,'Con honestidad: ninguna combinación tiene más probabilidad. Todas tienen 1 en 32,468,436 de acertar los 6. NUMAX te ayuda a evitar combinaciones que juega mucha gente (si ganas, es menos probable repartir la bolsa), reparte bien tu paquete y te avisa tus aciertos. Lo puedes comprobar en [Evaluación](#evaluacion).'],
+ [/(cu[aá]nto|precio|cuesta|costo|gratis|paquete)/i,'Al crear tu cuenta tienes **3 solicitudes gratis** (1 combinación cada una). Después, cada **paquete de 5 combinaciones** cuesta lo mismo que una jugada de Melate + Revancha + Revanchita ($30) más la comisión del medio de pago; la app te muestra el total antes de pagar. El boleto oficial se paga aparte en el expendio: Melate $15, con Revancha $25, con Revancha y Revanchita $30.'],
+ [/(boleto|volante|expendio|llen|miloter)/i,'Pide el volante de Melate en un expendio de Lotería Nacional, rellena tus 6 números en el juego A (B a E si llevas más) y marca NULO en los que no uses. Marca Revancha y Revanchita si las quieres. Paga y guarda tu boleto. También puedes comprar en línea en Milotería, el canal oficial. Los pasos completos están en el Paso 3 de [Generar mis números](#generador).'],
+ [/(premio|gan[eéa]|cobrar|aciert)/i,'Tus aciertos los ves en [Mi cuenta](#cuenta) después de cada sorteo. Si una combinación de NUMAX acierta 3 o más, te regalamos solicitudes gratis extra (ver [Premios](#premios)). El premio oficial lo cobras con tu boleto: hasta $9,999.99 en el expendio; más de eso en bancos autorizados o en Lotería Nacional, dentro de 60 días.'],
+ [/(gener|n[uú]meros|combinaci|estilo|mix)/i,'Ve a [Generar mis números](#generador) (la pestaña dorada). Elige un estilo (NUMAX Mix, Azar inteligente, Azar puro, Frecuentes o Atrasados) y pulsa el botón para generar. Luego eliges en qué sorteos jugar (Paso 2) y te decimos cómo comprar tu boleto (Paso 3).'],
+ [/(cuenta|registr|entrar|contrase|correo|sesi[oó]n)/i,'Para crear tu cuenta necesitas nombre, correo, contraseña (8 caracteres o más) y fecha de nacimiento (18 años o más). Para entrar usa tu correo y contraseña. Si olvidaste tu contraseña, por ahora escríbenos por las redes de NUMAX.'],
+ [/(sorteo|cu[aá]ndo|d[ií]a|hora)/i,'El Melate se sortea miércoles, viernes y domingo a las 9:00 PM (hora del centro de México). Revancha y Revanchita se juegan en el mismo sorteo con tus mismos números.'],
+ [/(instal|celular|app|icono)/i,'iPhone: abre la página en Safari, toca Compartir y luego "Agregar a inicio". Android: en Chrome toca el menú ⋮ y elige "Instalar app".'],
+ [/(l[ií]mite|gasto|adicci|problema)/i,'Puedes fijar tu límite de gasto mensual en [Juego responsable](#responsable). Si el juego dejó de ser diversión, busca apoyo: Línea de la Vida 800 911 2000, gratis las 24 horas.']
+];
+function local(t){for(var i=0;i<FAQ.length;i++)if(FAQ[i][0].test(t))return FAQ[i][1];
+  return 'Te puedo explicar cómo generar tus números, cuánto cuesta, cómo pagar, cómo llenar tu boleto o dónde ver tus aciertos. ¿Cuál de esos temas te interesa?';}
+function wait(){var d=document.createElement('div');d.className='ia-m bot ia-wait';
+  d.innerHTML='<video src="loader/numax-loader.mp4" muted loop playsinline autoplay poster="logo.svg" aria-hidden="true"></video><span>Buscando tu respuesta…</span>';
+  log.appendChild(d);log.scrollTop=log.scrollHeight;var v=d.querySelector('video');try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}return d;}
+function screen(){var a=$('auth');return (a&&!a.hidden)?'acceso':(location.hash.slice(1)||'inicio');}
+async function ask(text){
+  if(busy)return;text=String(text||'').trim().slice(0,800);if(!text)return;
+  busy=true;send.disabled=true;chips.innerHTML='';
+  hist.push({role:'user',content:text});save();add('user',text);
+  var w=wait(),reply=null,note='';
+  var sb=window.numaxSb;
+  if(sb&&navigator.onLine!==false){
+    try{
+      var r=await Promise.race([sb.functions.invoke('numax-ayuda',{body:{mensajes:hist.slice(-10),pantalla:screen()}}),
+        new Promise(function(_,rej){setTimeout(function(){rej(new Error('tiempo'));},50000);})]);
+      var d=r&&r.data;
+      if(d&&d.ok&&d.respuesta)reply=d.respuesta;
+      else if(d&&d.code==='limite')note=d.error;
+    }catch(e){}
+  }
+  w.remove();
+  if(!reply){reply=local(text);if(note)add('assistant',note,'err');}
+  hist.push({role:'assistant',content:reply});save();add('assistant',reply);
+  busy=false;send.disabled=false;q.focus();
+}
+function open(){box.hidden=false;fab.hidden=true;render();setTimeout(function(){q.focus();},50);}
+function close(){box.hidden=true;fab.hidden=false;fab.focus();}
+fab.addEventListener('click',open);
+$('ia-x').addEventListener('click',close);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!box.hidden)close();});
+form.addEventListener('submit',function(e){e.preventDefault();var t=q.value;q.value='';ask(t);});
+chips.addEventListener('click',function(e){var b=e.target.closest('button');if(b)ask(b.textContent);});
+/* En celular, al ir a una pestaña se cierra el chat para que se vea. */
+log.addEventListener('click',function(e){if(e.target.closest('[data-ia-go]')&&window.innerWidth<=520)setTimeout(close,0);});
+})();
+</script>
 </body>
 </html>
