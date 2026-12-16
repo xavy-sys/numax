@@ -1094,12 +1094,15 @@ function mailtoPlay(folio,list,games,fecha){const each=games.reduce((a,g)=>a+PRI
   const body='Mi jugada NUMAX'+(folio?', folio '+folio:'')+'\nSorteo: '+gamesTxt(games)+(fecha?', '+fecha+' a las 21:00':'')+'\n\n'+list.map((c,i)=>'ABCDEFGHIJ'[i]+') '+comboTxt(c)).join('\n')+
     '\n\nTotal aproximado en el expendio: $'+fmt(each*list.length)+' ('+list.length+' × $'+each+').\nMis aciertos: '+location.origin+location.pathname+'#cuenta\n\nNo es un boleto oficial: juégalos en un expendio autorizado de la Lotería Nacional.';
   location.href='mailto:'+encodeURIComponent(user||'')+'?subject='+encodeURIComponent('Mi jugada NUMAX '+(folio||''))+'&body='+encodeURIComponent(body);}
+function mailMsg(msg,kind,html){msg.innerHTML='<span style="display:inline-block;margin-top:6px;padding:8px 12px;border-radius:8px;font-weight:600;background:var(--'+kind+'-bg);color:var(--'+kind+')">'+html+'</span>';}
 async function sendMail(folio,list,games,fecha,btn,msg){
+  const manual=()=>{msg.querySelector('[data-mailto]')&&(msg.querySelector('[data-mailto]').onclick=e=>{e.preventDefault();mailtoPlay(folio,list,games,fecha);});};
   if(!online()||!folio){mailtoPlay(folio,list,games,fecha);return;}
-  btn.disabled=true;msg.textContent='Enviando…';const r=await api('mail',{folio});btn.disabled=false;
-  if(r.ok){msg.textContent='✓ Te la enviamos a '+r.correo+'. Si no la ves en unos minutos, revisa Spam o Promociones.';return;}
-  if(r.code==='no_mail'){msg.textContent='Abrimos tu app de correo con la jugada lista: solo pulsa Enviar.';mailtoPlay(folio,list,games,fecha);return;}
-  msg.textContent=r.error||'No se pudo enviar el correo.';}
+  const o=btn.textContent;btn.disabled=true;btn.textContent='✉️ Enviando…';mailMsg(msg,'warn','Enviando tu jugada por correo…');
+  const r=await api('mail',{folio});btn.disabled=false;btn.textContent=o;
+  if(r.ok){mailMsg(msg,'ok','✓ Correo enviado a '+r.correo+'. Si no lo ves en unos minutos, revisa Spam o Promociones.');btn.textContent='✓ Correo enviado';setTimeout(()=>{btn.textContent=o;},4000);return;}
+  if(r.code==='no_mail'){mailMsg(msg,'bad','✗ No se envió: el correo automático de NUMAX todavía no está activado. Usa "Copiar mi jugada" o <a href="#" data-mailto>ábrela en tu app de correo</a>.');manual();return;}
+  mailMsg(msg,'bad','✗ No se envió el correo. '+(r.error||'Intenta de nuevo en un momento.'));}
 $('o-mail').addEventListener('click',async()=>{clearTimeout(saveT);if(online()&&curFolio)await api('setGames',{folio:curFolio,sorteos:pickedGames()});
   sendMail(curFolio,combos.map(c=>c.n),pickedGames(),'',$('o-mail'),$('o-mail-msg'));setSteps(3);});
 $('o-copy').addEventListener('click',()=>{const r=$('o-rev').checked,rt=$('o-revta').checked,each=15+(r?10:0)+(rt?5:0);
